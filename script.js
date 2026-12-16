@@ -1,4 +1,7 @@
 (function () {
+  'use strict';
+
+  /* ---------- 테마 / 연도 ---------- */
   var root = document.documentElement;
   var saved = localStorage.getItem('theme');
   var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -9,6 +12,252 @@
     root.setAttribute('data-theme', next);
     localStorage.setItem('theme', next);
   });
-
   document.getElementById('year').textContent = new Date().getFullYear();
+
+  /* ---------- 기록(Notes) ---------- */
+  var REPO = 'Highness-J/azby-homepage';
+  var FILE = 'notes.json';
+  var BRANCH = 'main';
+  var API = 'https://api.github.com/repos/' + REPO + '/contents/' + FILE;
+  var AUTHOR = { name: 'Highness-J', email: '356596359+Highness-J@users.noreply.github.com' };
+  var TOKEN_KEY = 'azby_gh_token';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $('notes-list'), adminBar = $('admin-bar'), statusEl = $('admin-status');
+  var form = $('note-form'), dialog = $('admin-dialog');
+
+  var notes = [];
+  var sha = null;          // 관리자 모드에서 저장할 때 필요한 파일 버전
+  var busy = false;
+
+  function token() { return localStorage.getItem(TOKEN_KEY); }
+  function isAdmin() { return !!token() && sha !== null; }
+
+  function decodeB64(b64) {
+    var bin = atob(b64.replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+  function encodeB64(text) {
+    var bytes = new TextEncoder().encode(text), bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function ghHeaders() {
+    return { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token() };
+  }
+  function clean(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.map(function (n) {
+      return { id: String(n.id || ''), date: String(n.date || ''), title: String(n.title || ''), body: String(n.body || '') };
+    });
+  }
+  function todayStr() {
+    var d = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function setStatus(msg, isErr) {
+    statusEl.textContent = msg || '';
+    statusEl.style.color = isErr ? '#d33' : '';
+  }
+
+  /* 읽기: 방문자는 공개 파일, 관리자는 GitHub API(항상 최신) */
+  function loadPublic() {
+    return fetch(FILE, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('불러오기 실패 (' + r.status + ')');
+      return r.json();
+    }).then(function (data) { notes = clean(data); sha = null; });
+  }
+  function loadAdmin() {
+    return fetch(API + '?ref=' + BRANCH, { headers: ghHeaders(), cache: 'no-store' }).then(function (r) {
+      if (r.status === 401 || r.status === 403) {
+        localStorage.removeItem(TOKEN_KEY);
+        throw new Error('토큰이 만료되었거나 권한이 없습니다. 다시 로그인하세요.');
+      }
+      if (!r.ok) throw new Error('불러오기 실패 (' + r.status + ')');
+      return r.json();
+    }).then(function (f) {
+      notes = clean(JSON.parse(decodeB64(f.content)));
+      sha = f.sha;
+    });
+  }
+  function load() {
+    var p = token() ? loadAdmin().catch(function (e) {
+      setStatus(e.message, true);
+      return loadPublic();
+    }) : loadPublic();
+    return p.then(render).catch(function (e) {
+      listEl.textContent = '';
+      var li = document.createElement('li');
+      li.className = 'muted';
+      li.textContent = '기록을 불러오지 못했습니다. ' + e.message;
+      listEl.appendChild(li);
+    });
+  }
+
+  /* 쓰기: 바뀐 목록 전체를 notes.json 한 파일로 커밋 */
+  function persist(next, message) {
+    if (busy) return Promise.reject(new Error('저장 중입니다. 잠시 기다려주세요.'));
+    busy = true;
+    setStatus('저장 중…');
+    var body = {
+      message: message,
+      content: encodeB64(JSON.stringify(next, null, 2) + '\n'),
+      sha: sha,
+      branch: BRANCH,
+      committer: AUTHOR,
+      author: AUTHOR
+    };
+    return fetch(API, {
+      method: 'PUT',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()),
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (r.status === 409 || r.status === 422) {
+        return loadAdmin().then(render).then(function () {
+          throw new Error('다른 곳에서 먼저 수정되어 최신 내용으로 새로고침했습니다. 다시 시도하세요.');
+        });
+      }
+      if (r.status === 401 || r.status === 403 || r.status === 404) {
+        throw new Error('저장 권한이 없습니다. 토큰의 Contents 쓰기 권한을 확인하세요. (' + r.status + ')');
+      }
+      if (!r.ok) throw new Error('저장 실패 (' + r.status + ')');
+      return r.json();
+    }).then(function (res) {
+      sha = res.content.sha;
+      notes = next;
+      render();
+      setStatus('저장되었습니다. 방문자 화면에는 1~2분 뒤 반영됩니다.');
+    }).catch(function (e) {
+      setStatus(e.message, true);
+      throw e;
+    }).then(function () { busy = false; }, function (e) { busy = false; throw e; });
+  }
+
+  /* 화면 */
+  function render() {
+    var sorted = notes.slice().sort(function (a, b) {
+      return (b.date + b.id).localeCompare(a.date + a.id);
+    });
+    listEl.textContent = '';
+    if (!sorted.length) {
+      var empty = document.createElement('li');
+      empty.className = 'muted';
+      empty.textContent = '아직 기록이 없습니다.';
+      listEl.appendChild(empty);
+    }
+    sorted.forEach(function (n) {
+      var li = document.createElement('li');
+      var time = document.createElement('time');
+      time.textContent = n.date;
+      time.setAttribute('datetime', n.date);
+      var box = document.createElement('div');
+      var h = document.createElement('h3');
+      h.textContent = n.title;
+      var p = document.createElement('p');
+      p.className = 'note-body';
+      p.textContent = n.body;
+      box.appendChild(h);
+      box.appendChild(p);
+      if (isAdmin()) {
+        var act = document.createElement('div');
+        act.className = 'note-actions';
+        var edit = document.createElement('button');
+        edit.type = 'button'; edit.textContent = '수정';
+        edit.addEventListener('click', function () { openForm(n); });
+        var del = document.createElement('button');
+        del.type = 'button'; del.textContent = '삭제';
+        del.addEventListener('click', function () { removeNote(n); });
+        act.appendChild(edit); act.appendChild(del);
+        box.appendChild(act);
+      }
+      li.appendChild(time);
+      li.appendChild(box);
+      listEl.appendChild(li);
+    });
+    adminBar.hidden = !isAdmin();
+  }
+
+  function openForm(n) {
+    form.hidden = false;
+    $('note-id').value = n ? n.id : '';
+    $('note-date').value = n ? n.date : todayStr();
+    $('note-title').value = n ? n.title : '';
+    $('note-body').value = n ? n.body : '';
+    $('note-title').focus();
+    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function closeForm() { form.hidden = true; form.reset(); }
+
+  function removeNote(n) {
+    if (!confirm('"' + n.title + '" 글을 삭제할까요?\n(되돌릴 수는 없지만 GitHub 커밋 기록에는 남습니다.)')) return;
+    persist(notes.filter(function (x) { return x.id !== n.id; }), '기록 삭제: ' + n.title).catch(function () {});
+  }
+
+  $('note-new').addEventListener('click', function () { openForm(null); });
+  $('note-cancel').addEventListener('click', closeForm);
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var id = $('note-id').value;
+    var entry = {
+      id: id || 'n' + Date.now().toString(36),
+      date: $('note-date').value,
+      title: $('note-title').value.trim(),
+      body: $('note-body').value.trim()
+    };
+    if (!entry.title || !entry.body) return;
+    var next = id
+      ? notes.map(function (x) { return x.id === id ? entry : x; })
+      : notes.concat([entry]);
+    var saveBtn = $('note-save');
+    saveBtn.disabled = true;
+    persist(next, (id ? '기록 수정: ' : '기록 추가: ') + entry.title)
+      .then(closeForm, function () {})
+      .then(function () { saveBtn.disabled = false; });
+  });
+
+  /* 관리자 로그인 */
+  function refreshDialog() {
+    var logged = !!token();
+    $('admin-logout').hidden = !logged;
+    $('admin-login').hidden = logged;
+    $('admin-token').hidden = logged;
+    $('admin-token').parentElement.hidden = logged;
+    $('admin-error').textContent = '';
+  }
+  $('admin-link').addEventListener('click', function (e) {
+    e.preventDefault();
+    refreshDialog();
+    dialog.showModal();
+  });
+  $('admin-close').addEventListener('click', function () { dialog.close(); });
+  $('admin-logout').addEventListener('click', function () {
+    localStorage.removeItem(TOKEN_KEY);
+    sha = null;
+    dialog.close();
+    closeForm();
+    setStatus('');
+    load();
+  });
+  $('admin-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = $('admin-token').value.trim();
+    var err = $('admin-error');
+    if (!t) return;
+    err.textContent = '확인 중…';
+    localStorage.setItem(TOKEN_KEY, t);
+    loadAdmin().then(function () {
+      $('admin-token').value = '';
+      dialog.close();
+      setStatus('관리자 모드입니다.');
+      render();
+    }).catch(function (e2) {
+      localStorage.removeItem(TOKEN_KEY);
+      sha = null;
+      err.textContent = e2.message;
+    });
+  });
+
+  load();
 })();

@@ -25,7 +25,7 @@
   <main id="top">
     <section class="hero">
       <p class="eyebrow">개인 공간</p>
-      <h1>안녕하세요,<br><span class="accent">AZBY</span>입니다.</h1>
+      <h1>안녕하세요,<span class="accent">AZBY</span>입니다.</h1>
       <p class="lead">생각과 기록, 자주 쓰는 링크를 한곳에 모아두는 작은 공간입니다.<br>서두르지 않고 천천히 채워갑니다.</p>
       <p class="hero-actions">
         <a class="btn" href="#notes">기록 보기</a>
@@ -35,7 +35,7 @@
 
     <section id="about">
       <h2>소개</h2>
-      <p>이곳은 누구에게 보여주려고 만든 포트폴리오가 아니라, 저를 위해 만든 공간입니다. 새로 배운 것과 떠오른 생각을 적어두고, 자주 쓰는 사이트를 모아두는 개인 노트이자 시작 페이지로 씁니다.</p>
+      <p>이곳은 누구에게 보여주려고 만든 공간이 아니라, 저를 위해 만든 공간입니다. 새로 배운 것과 떠오른 생각을 적어두고, 자주 쓰는 사이트를 모아두는 개인 노트이자 시작 페이지로 씁니다.</p>
       <p>읽는 분께 도움이 되면 좋겠지만, 기록이 쌓이는 것 자체가 가장 큰 목적입니다.</p>
       <ul class="tags">
         <li>기록</li>
@@ -66,16 +66,24 @@
 
     <section id="notes">
       <h2>기록 <small>Notes</small></h2>
-      <ul class="notes">
-        <li>
-          <time datetime="2026-12-16">2026-12-16</time>
-          <div>
-            <h3>홈페이지를 열었습니다</h3>
-            <p>가비아 도메인에 첫 페이지를 올렸습니다. 앞으로 이곳에 짧은 기록을 남깁니다.</p>
-          </div>
-        </li>
-        <!-- 새 기록은 위의 <li> 블록을 복사해 맨 위에 추가하세요 -->
+      <div id="admin-bar" class="admin-bar" hidden>
+        <button type="button" id="note-new" class="btn small">+ 새 글</button>
+        <span id="admin-status" class="muted"></span>
+      </div>
+      <form id="note-form" class="note-form" hidden>
+        <input type="hidden" id="note-id">
+        <label>날짜 <input type="date" id="note-date" required></label>
+        <label>제목 <input type="text" id="note-title" maxlength="100" required></label>
+        <label>내용 <textarea id="note-body" rows="6" maxlength="5000" required></textarea></label>
+        <div class="form-actions">
+          <button type="submit" class="btn small" id="note-save">저장</button>
+          <button type="button" class="btn small ghost" id="note-cancel">취소</button>
+        </div>
+      </form>
+      <ul class="notes" id="notes-list" aria-live="polite">
+        <li class="muted">기록을 불러오는 중…</li>
       </ul>
+      <noscript><p class="muted">기록을 보려면 JavaScript가 필요합니다.</p></noscript>
     </section>
 
     <section id="links">
@@ -114,8 +122,25 @@
   </main>
 
   <footer class="site-footer">
-    <p>© <span id="year">2026</span> AZBY · <a href="#top">맨 위로</a></p>
+    <p>© <span id="year">2026</span> AZBY · <a href="#top">맨 위로</a> · <a href="#" id="admin-link">관리</a></p>
   </footer>
+
+  <dialog id="admin-dialog" class="admin-dialog">
+    <form method="dialog" id="admin-form">
+      <h3>관리자 로그인</h3>
+      <p class="muted">GitHub 토큰은 이 브라우저에만 저장되며, 서버로 전송되지 않고 GitHub API 호출에만 쓰입니다.
+        공용 PC에서는 사용 후 반드시 로그아웃하세요.</p>
+      <label>GitHub 토큰
+        <input type="password" id="admin-token" autocomplete="off" placeholder="github_pat_...">
+      </label>
+      <p id="admin-error" class="error" role="alert"></p>
+      <div class="form-actions">
+        <button type="submit" class="btn small" id="admin-login">로그인</button>
+        <button type="button" class="btn small ghost" id="admin-logout" hidden>로그아웃</button>
+        <button type="button" class="btn small ghost" id="admin-close">닫기</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="script.js"></script>
 </body>

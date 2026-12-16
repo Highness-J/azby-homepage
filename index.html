@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AZBY</title>
+  <meta name="description" content="AZBY - 개인 홈페이지. 기록과 링크를 모아두는 나만의 공간.">
+  <meta name="theme-color" content="#0f1115">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f7cff'/%3E%3Ctext x='50' y='68' font-size='56' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="#top">AZBY</a>
+    <nav>
+      <a href="#about">소개</a>
+      <a href="#now">지금</a>
+      <a href="#notes">기록</a>
+      <a href="#links">링크</a>
+      <a href="#contact">연락</a>
+      <button id="theme-toggle" type="button" aria-label="테마 전환">◐</button>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <p class="eyebrow">개인 공간</p>
+      <h1>안녕하세요,<br><span class="accent">AZBY</span>입니다.</h1>
+      <p class="lead">생각과 기록, 자주 쓰는 링크를 한곳에 모아두는 작은 공간입니다.<br>서두르지 않고 천천히 채워갑니다.</p>
+      <p class="hero-actions">
+        <a class="btn" href="#notes">기록 보기</a>
+        <a class="btn ghost" href="#links">링크 모음</a>
+      </p>
+    </section>
+
+    <section id="about">
+      <h2>소개</h2>
+      <p>이곳은 누구에게 보여주려고 만든 포트폴리오가 아니라, 저를 위해 만든 공간입니다. 새로 배운 것과 떠오른 생각을 적어두고, 자주 쓰는 사이트를 모아두는 개인 노트이자 시작 페이지로 씁니다.</p>
+      <p>읽는 분께 도움이 되면 좋겠지만, 기록이 쌓이는 것 자체가 가장 큰 목적입니다.</p>
+      <ul class="tags">
+        <li>기록</li>
+        <li>배움</li>
+        <li>만들기</li>
+        <li>일상</li>
+      </ul>
+    </section>
+
+    <section id="now">
+      <h2>지금 <small>Now</small></h2>
+      <div class="cards">
+        <article class="card">
+          <h3>하는 중</h3>
+          <p>이 홈페이지를 꾸미고 있습니다.</p>
+        </article>
+        <article class="card">
+          <h3>배우는 중</h3>
+          <p>웹 페이지가 만들어져 인터넷에 올라가는 과정</p>
+        </article>
+        <article class="card">
+          <h3>읽는 중</h3>
+          <p>읽고 있는 책을 여기에 적어보세요.</p>
+        </article>
+      </div>
+      <p class="muted">마지막 업데이트: <time datetime="2026-12-16">2026-12-16</time></p>
+    </section>
+
+    <section id="notes">
+      <h2>기록 <small>Notes</small></h2>
+      <ul class="notes">
+        <li>
+          <time datetime="2026-12-16">2026-12-16</time>
+          <div>
+            <h3>홈페이지를 열었습니다</h3>
+            <p>가비아 도메인에 첫 페이지를 올렸습니다. 앞으로 이곳에 짧은 기록을 남깁니다.</p>
+          </div>
+        </li>
+        <!-- 새 기록은 위의 <li> 블록을 복사해 맨 위에 추가하세요 -->
+      </ul>
+    </section>
+
+    <section id="links">
+      <h2>링크 <small>Links</small></h2>
+      <div class="link-groups">
+        <div>
+          <h3>자주 가는 곳</h3>
+          <ul>
+            <li><a href="https://mail.google.com" rel="noopener">Gmail</a></li>
+            <li><a href="https://calendar.google.com" rel="noopener">Google 캘린더</a></li>
+            <li><a href="https://www.gabia.com" rel="noopener">가비아</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>배우기</h3>
+          <ul>
+            <li><a href="https://developer.mozilla.org/ko/" rel="noopener">MDN 웹 문서</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>도구</h3>
+          <ul>
+            <li><a href="https://claude.ai" rel="noopener">Claude</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact">
+      <h2>연락 <small>Contact</small></h2>
+      <p>개인 공간이라 따로 연락을 받는 창구는 열어두지 않았습니다.</p>
+      <ul class="contact">
+        <li>GitHub: <a href="https://github.com/Highness-J" rel="noopener">Highness-J</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>© <span id="year">2026</span> AZBY · <a href="#top">맨 위로</a></p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

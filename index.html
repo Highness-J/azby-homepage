@@ -49,19 +49,28 @@
       <h2>지금 <small>Now</small></h2>
       <div class="cards">
         <article class="card">
-          <h3>하는 중</h3>
+          <div class="card-head">
+            <h3>하는 중</h3>
+            <button type="button" class="now-add" data-key="doing" hidden>+ 추가</button>
+          </div>
           <ul class="now-list" id="now-doing"></ul>
-          <button type="button" class="now-add" data-key="doing" hidden>+ 추가</button>
+          <button type="button" class="now-more" id="now-more-doing" hidden></button>
         </article>
         <article class="card">
-          <h3>배우는 중</h3>
+          <div class="card-head">
+            <h3>배우는 중</h3>
+            <button type="button" class="now-add" data-key="learning" hidden>+ 추가</button>
+          </div>
           <ul class="now-list" id="now-learning"></ul>
-          <button type="button" class="now-add" data-key="learning" hidden>+ 추가</button>
+          <button type="button" class="now-more" id="now-more-learning" hidden></button>
         </article>
         <article class="card">
-          <h3>읽는 중</h3>
+          <div class="card-head">
+            <h3>읽는 중</h3>
+            <button type="button" class="now-add" data-key="reading" hidden>+ 추가</button>
+          </div>
           <ul class="now-list" id="now-reading"></ul>
-          <button type="button" class="now-add" data-key="reading" hidden>+ 추가</button>
+          <button type="button" class="now-more" id="now-more-reading" hidden></button>
         </article>
       </div>
       <p class="muted">마지막 업데이트: <time id="now-updated" datetime="2026-12-16">2026-12-16</time></p>

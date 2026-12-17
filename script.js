@@ -58,6 +58,8 @@
     });
   }
   var NOW_KEYS = ['doing', 'learning', 'reading'];
+  var NOW_LIMIT = 3;
+  var expanded = {};
   function cleanNow(o) {
     var out = emptyNow();
     o = o && typeof o === 'object' ? o : {};
@@ -169,7 +171,10 @@
     NOW_KEYS.forEach(function (k) {
       var ul = $('now-' + k);
       ul.textContent = '';
-      now[k].forEach(function (it) {
+      var items = now[k];
+      var collapsed = items.length > NOW_LIMIT && !expanded[k];
+      items.forEach(function (it, idx) {
+        if (collapsed && idx >= NOW_LIMIT) return;
         var li = document.createElement('li');
         var span = document.createElement('span');
         span.textContent = it.text;
@@ -188,6 +193,9 @@
         }
         ul.appendChild(li);
       });
+      var more = $('now-more-' + k);
+      more.hidden = items.length <= NOW_LIMIT;
+      more.textContent = expanded[k] ? '접기 −' : '더보기 + (' + (items.length - NOW_LIMIT) + ')';
     });
     document.querySelectorAll('.now-add').forEach(function (b) { b.hidden = !isAdmin(); });
     var t = $('now-updated');
@@ -203,7 +211,7 @@
     var text = prompt('추가할 내용을 입력하세요.');
     if (text === null || !text.trim()) return;
     text = text.trim().slice(0, 200);
-    saveNow(function (n) { n[k].push({ id: 'i' + Date.now().toString(36), text: text }); }, '지금 추가: ' + text);
+    saveNow(function (n) { n[k].unshift({ id: 'i' + Date.now().toString(36), text: text }); }, '지금 추가: ' + text);
   }
   function editNow(k, it) {
     var text = prompt('내용을 수정하세요.', it.text);
@@ -219,6 +227,9 @@
       n[k] = n[k].filter(function (x) { return x.id !== it.id; });
     }, '지금 삭제: ' + it.text);
   }
+  NOW_KEYS.forEach(function (k) {
+    $('now-more-' + k).addEventListener('click', function () { expanded[k] = !expanded[k]; renderNow(); });
+  });
   document.querySelectorAll('.now-add').forEach(function (b) {
     b.addEventListener('click', function () { addNow(b.getAttribute('data-key')); });
   });

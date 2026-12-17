@@ -125,9 +125,10 @@ textarea { resize: vertical; }
 .now-tools button:hover, .now-more:hover { color: var(--text); border-color: var(--muted); }
 .now-tools { display: inline-flex; gap: 6px; }
 .now-tools button { border-radius: 999px; padding: 2px 12px; border-style: solid; }
-.now-list li.selectable { cursor: pointer; border-radius: 6px; }
-.now-list li.selectable:hover { color: var(--text); }
-.now-list li.selected { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 1px solid var(--accent); }
+.now-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.now-item-actions { display: inline-flex; gap: 4px; flex: none; }
+.now-item-actions button { background: none; border: none; color: var(--muted); font: inherit; font-size: 1rem; line-height: 1; padding: 2px 6px; cursor: pointer; border-radius: 6px; }
+.now-item-actions button:hover { color: var(--text); background: var(--border); }
 .card { display: flex; flex-direction: column; }
-.now-more { align-self: flex-end; margin-top: auto; }
+.now-more { align-self: flex-start; margin-top: auto; }
 .now-list { margin-bottom: 10px; }

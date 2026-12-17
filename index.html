@@ -50,18 +50,21 @@
       <div class="cards">
         <article class="card">
           <h3>하는 중</h3>
-          <p>이 홈페이지를 꾸미고 있습니다.</p>
+          <ul class="now-list" id="now-doing"></ul>
+          <button type="button" class="now-add" data-key="doing" hidden>+ 추가</button>
         </article>
         <article class="card">
           <h3>배우는 중</h3>
-          <p>웹 페이지가 만들어져 인터넷에 올라가는 과정</p>
+          <ul class="now-list" id="now-learning"></ul>
+          <button type="button" class="now-add" data-key="learning" hidden>+ 추가</button>
         </article>
         <article class="card">
           <h3>읽는 중</h3>
-          <p>읽고 있는 책을 여기에 적어보세요.</p>
+          <ul class="now-list" id="now-reading"></ul>
+          <button type="button" class="now-add" data-key="reading" hidden>+ 추가</button>
         </article>
       </div>
-      <p class="muted">마지막 업데이트: <time datetime="2026-12-16">2026-12-16</time></p>
+      <p class="muted">마지막 업데이트: <time id="now-updated" datetime="2026-12-16">2026-12-16</time></p>
     </section>
 
     <section id="notes">

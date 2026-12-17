@@ -17,8 +17,9 @@
   /* ---------- 기록(Notes) ---------- */
   var REPO = 'Highness-J/azby-homepage';
   var FILE = 'notes.json';
+  var NOW_FILE = 'now.json';
   var BRANCH = 'main';
-  var API = 'https://api.github.com/repos/' + REPO + '/contents/' + FILE;
+  function api(file) { return 'https://api.github.com/repos/' + REPO + '/contents/' + file; }
   var AUTHOR = { name: 'Highness-J', email: '356596359+Highness-J@users.noreply.github.com' };
   var TOKEN_KEY = 'azby_gh_token';
 
@@ -27,11 +28,14 @@
   var form = $('note-form'), dialog = $('admin-dialog');
 
   var notes = [];
-  var sha = null;          // 관리자 모드에서 저장할 때 필요한 파일 버전
+  var sha = null;          // 관리자 모드에서 저장할 때 필요한 파일 버전 (notes.json)
+  var nowSha = null;       // now.json 버전
+  var now = emptyNow();
   var busy = false;
 
+  function emptyNow() { return { updated: '', doing: [], learning: [], reading: [] }; }
   function token() { return localStorage.getItem(TOKEN_KEY); }
-  function isAdmin() { return !!token() && sha !== null; }
+  function isAdmin() { return !!token() && sha !== null && nowSha !== null; }
 
   function decodeB64(b64) {
     var bin = atob(b64.replace(/\s/g, ''));
@@ -53,6 +57,18 @@
       return { id: String(n.id || ''), date: String(n.date || ''), title: String(n.title || ''), body: String(n.body || '') };
     });
   }
+  var NOW_KEYS = ['doing', 'learning', 'reading'];
+  function cleanNow(o) {
+    var out = emptyNow();
+    o = o && typeof o === 'object' ? o : {};
+    out.updated = String(o.updated || '');
+    NOW_KEYS.forEach(function (k) {
+      out[k] = (Array.isArray(o[k]) ? o[k] : []).map(function (x) {
+        return { id: String(x.id || ''), text: String(x.text || '') };
+      });
+    });
+    return out;
+  }
   function todayStr() {
     var d = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
@@ -69,24 +85,36 @@
       return r.json();
     }).then(function (data) { notes = clean(data); sha = null; });
   }
-  function loadAdmin() {
-    return fetch(API + '?ref=' + BRANCH, { headers: ghHeaders(), cache: 'no-store' }).then(function (r) {
+  function loadNowPublic() {
+    return fetch(NOW_FILE, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('불러오기 실패 (' + r.status + ')');
+      return r.json();
+    }).then(function (data) { now = cleanNow(data); nowSha = null; });
+  }
+  function ghGet(file) {
+    return fetch(api(file) + '?ref=' + BRANCH, { headers: ghHeaders(), cache: 'no-store' }).then(function (r) {
       if (r.status === 401 || r.status === 403) {
         localStorage.removeItem(TOKEN_KEY);
         throw new Error('토큰이 만료되었거나 권한이 없습니다. 다시 로그인하세요.');
       }
       if (!r.ok) throw new Error('불러오기 실패 (' + r.status + ')');
       return r.json();
-    }).then(function (f) {
-      notes = clean(JSON.parse(decodeB64(f.content)));
-      sha = f.sha;
     });
   }
+  function loadAdmin() {
+    return Promise.all([ghGet(FILE), ghGet(NOW_FILE)]).then(function (res) {
+      notes = clean(JSON.parse(decodeB64(res[0].content)));
+      sha = res[0].sha;
+      now = cleanNow(JSON.parse(decodeB64(res[1].content)));
+      nowSha = res[1].sha;
+    });
+  }
+  function loadPublicAll() { return Promise.all([loadPublic(), loadNowPublic()]); }
   function load() {
     var p = token() ? loadAdmin().catch(function (e) {
       setStatus(e.message, true);
-      return loadPublic();
-    }) : loadPublic();
+      return loadPublicAll();
+    }) : loadPublicAll();
     return p.then(render).catch(function (e) {
       listEl.textContent = '';
       var li = document.createElement('li');
@@ -97,19 +125,21 @@
   }
 
   /* 쓰기: 바뀐 목록 전체를 notes.json 한 파일로 커밋 */
-  function persist(next, message) {
+  function persist(next, message, file) {
+    file = file || FILE;
+    var isNow = file === NOW_FILE;
     if (busy) return Promise.reject(new Error('저장 중입니다. 잠시 기다려주세요.'));
     busy = true;
     setStatus('저장 중…');
     var body = {
       message: message,
       content: encodeB64(JSON.stringify(next, null, 2) + '\n'),
-      sha: sha,
+      sha: isNow ? nowSha : sha,
       branch: BRANCH,
       committer: AUTHOR,
       author: AUTHOR
     };
-    return fetch(API, {
+    return fetch(api(file), {
       method: 'PUT',
       headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()),
       body: JSON.stringify(body)
@@ -125,8 +155,7 @@
       if (!r.ok) throw new Error('저장 실패 (' + r.status + ')');
       return r.json();
     }).then(function (res) {
-      sha = res.content.sha;
-      notes = next;
+      if (isNow) { nowSha = res.content.sha; now = next; } else { sha = res.content.sha; notes = next; }
       render();
       setStatus('저장되었습니다. 방문자 화면에는 1~2분 뒤 반영됩니다.');
     }).catch(function (e) {
@@ -135,8 +164,68 @@
     }).then(function () { busy = false; }, function (e) { busy = false; throw e; });
   }
 
-  /* 화면 */
+  /* 화면: 지금(Now) */
+  function renderNow() {
+    NOW_KEYS.forEach(function (k) {
+      var ul = $('now-' + k);
+      ul.textContent = '';
+      now[k].forEach(function (it) {
+        var li = document.createElement('li');
+        var span = document.createElement('span');
+        span.textContent = it.text;
+        li.appendChild(span);
+        if (isAdmin()) {
+          var edit = document.createElement('button');
+          edit.type = 'button'; edit.textContent = '수정';
+          edit.addEventListener('click', function () { editNow(k, it); });
+          var del = document.createElement('button');
+          del.type = 'button'; del.textContent = '삭제';
+          del.addEventListener('click', function () { removeNow(k, it); });
+          var act = document.createElement('span');
+          act.className = 'note-actions';
+          act.appendChild(edit); act.appendChild(del);
+          li.appendChild(act);
+        }
+        ul.appendChild(li);
+      });
+    });
+    document.querySelectorAll('.now-add').forEach(function (b) { b.hidden = !isAdmin(); });
+    var t = $('now-updated');
+    if (now.updated) { t.textContent = now.updated; t.setAttribute('datetime', now.updated); }
+  }
+  function saveNow(mut, message) {
+    var next = cleanNow(JSON.parse(JSON.stringify(now)));
+    mut(next);
+    next.updated = todayStr();
+    return persist(next, message, NOW_FILE).catch(function () {});
+  }
+  function addNow(k) {
+    var text = prompt('추가할 내용을 입력하세요.');
+    if (text === null || !text.trim()) return;
+    text = text.trim().slice(0, 200);
+    saveNow(function (n) { n[k].push({ id: 'i' + Date.now().toString(36), text: text }); }, '지금 추가: ' + text);
+  }
+  function editNow(k, it) {
+    var text = prompt('내용을 수정하세요.', it.text);
+    if (text === null || !text.trim()) return;
+    text = text.trim().slice(0, 200);
+    saveNow(function (n) {
+      n[k].forEach(function (x) { if (x.id === it.id) x.text = text; });
+    }, '지금 수정: ' + text);
+  }
+  function removeNow(k, it) {
+    if (!confirm('"' + it.text + '" 항목을 삭제할까요?')) return;
+    saveNow(function (n) {
+      n[k] = n[k].filter(function (x) { return x.id !== it.id; });
+    }, '지금 삭제: ' + it.text);
+  }
+  document.querySelectorAll('.now-add').forEach(function (b) {
+    b.addEventListener('click', function () { addNow(b.getAttribute('data-key')); });
+  });
+
+  /* 화면: 기록 */
   function render() {
+    renderNow();
     var sorted = notes.slice().sort(function (a, b) {
       return (b.date + b.id).localeCompare(a.date + a.id);
     });
@@ -234,7 +323,7 @@
   $('admin-close').addEventListener('click', function () { dialog.close(); });
   $('admin-logout').addEventListener('click', function () {
     localStorage.removeItem(TOKEN_KEY);
-    sha = null;
+    sha = null; nowSha = null;
     dialog.close();
     closeForm();
     setStatus('');
@@ -254,7 +343,7 @@
       render();
     }).catch(function (e2) {
       localStorage.removeItem(TOKEN_KEY);
-      sha = null;
+      sha = null; nowSha = null;
       err.textContent = e2.message;
     });
   });

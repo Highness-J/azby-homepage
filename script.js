@@ -58,8 +58,9 @@
     });
   }
   var NOW_KEYS = ['doing', 'learning', 'reading'];
-  var NOW_LIMIT = 3;
+  var NOW_LIMIT = 5;
   var expanded = {};
+  var selected = {};      // 카드별로 선택된 항목 id
   function cleanNow(o) {
     var out = emptyNow();
     o = o && typeof o === 'object' ? o : {};
@@ -176,20 +177,15 @@
       items.forEach(function (it, idx) {
         if (collapsed && idx >= NOW_LIMIT) return;
         var li = document.createElement('li');
-        var span = document.createElement('span');
-        span.textContent = it.text;
-        li.appendChild(span);
+        li.textContent = it.text;
         if (isAdmin()) {
-          var edit = document.createElement('button');
-          edit.type = 'button'; edit.textContent = '수정';
-          edit.addEventListener('click', function () { editNow(k, it); });
-          var del = document.createElement('button');
-          del.type = 'button'; del.textContent = '삭제';
-          del.addEventListener('click', function () { removeNow(k, it); });
-          var act = document.createElement('span');
-          act.className = 'note-actions';
-          act.appendChild(edit); act.appendChild(del);
-          li.appendChild(act);
+          li.className = 'selectable' + (selected[k] === it.id ? ' selected' : '');
+          li.tabIndex = 0;
+          var pick = function () { selected[k] = selected[k] === it.id ? null : it.id; renderNow(); };
+          li.addEventListener('click', pick);
+          li.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+          });
         }
         ul.appendChild(li);
       });
@@ -197,7 +193,7 @@
       more.hidden = items.length <= NOW_LIMIT;
       more.textContent = expanded[k] ? '접기 −' : '더보기 + (' + (items.length - NOW_LIMIT) + ')';
     });
-    document.querySelectorAll('.now-add').forEach(function (b) { b.hidden = !isAdmin(); });
+    document.querySelectorAll('.now-tools').forEach(function (b) { b.hidden = !isAdmin(); });
     var t = $('now-updated');
     if (now.updated) { t.textContent = now.updated; t.setAttribute('datetime', now.updated); }
   }
@@ -213,6 +209,11 @@
     text = text.trim().slice(0, 200);
     saveNow(function (n) { n[k].unshift({ id: 'i' + Date.now().toString(36), text: text }); }, '지금 추가: ' + text);
   }
+  function selectedItem(k) {
+    var found = now[k].filter(function (x) { return x.id === selected[k]; })[0];
+    if (!found) setStatus('먼저 목록에서 항목을 눌러 선택하세요.', true);
+    return found;
+  }
   function editNow(k, it) {
     var text = prompt('내용을 수정하세요.', it.text);
     if (text === null || !text.trim()) return;
@@ -223,6 +224,7 @@
   }
   function removeNow(k, it) {
     if (!confirm('"' + it.text + '" 항목을 삭제할까요?')) return;
+    selected[k] = null;
     saveNow(function (n) {
       n[k] = n[k].filter(function (x) { return x.id !== it.id; });
     }, '지금 삭제: ' + it.text);
@@ -230,8 +232,15 @@
   NOW_KEYS.forEach(function (k) {
     $('now-more-' + k).addEventListener('click', function () { expanded[k] = !expanded[k]; renderNow(); });
   });
-  document.querySelectorAll('.now-add').forEach(function (b) {
-    b.addEventListener('click', function () { addNow(b.getAttribute('data-key')); });
+  document.querySelectorAll('.now-tools button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-key'), act = b.getAttribute('data-act');
+      if (act === 'add') return addNow(k);
+      var it = selectedItem(k);
+      if (!it) return;
+      setStatus('');
+      if (act === 'edit') editNow(k, it); else removeNow(k, it);
+    });
   });
 
   /* 화면: 기록 */

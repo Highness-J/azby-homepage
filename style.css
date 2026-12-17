@@ -120,7 +120,14 @@ textarea { resize: vertical; }
 .card-head h3 { margin: 0; }
 .now-list { list-style: disc; padding: 0 0 0 1.1em; margin: 0; display: grid; gap: 6px; }
 .now-list li { color: var(--muted); font-size: .95rem; }
-.now-list li .note-actions { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
-.now-add, .now-more { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 8px; padding: 2px 10px; font: inherit; font-size: .85rem; cursor: pointer; }
+.now-tools button, .now-more { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 8px; padding: 2px 10px; font: inherit; font-size: .85rem; cursor: pointer; }
 .now-more { margin-top: 10px; }
-.now-add:hover, .now-more:hover { color: var(--text); border-color: var(--muted); }
+.now-tools button:hover, .now-more:hover { color: var(--text); border-color: var(--muted); }
+.now-tools { display: inline-flex; gap: 6px; }
+.now-tools button { border-radius: 999px; padding: 2px 12px; border-style: solid; }
+.now-list li.selectable { cursor: pointer; border-radius: 6px; }
+.now-list li.selectable:hover { color: var(--text); }
+.now-list li.selected { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 1px solid var(--accent); }
+.card { display: flex; flex-direction: column; }
+.now-more { align-self: flex-end; margin-top: auto; }
+.now-list { margin-bottom: 10px; }

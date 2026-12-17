@@ -51,7 +51,11 @@
         <article class="card">
           <div class="card-head">
             <h3>하는 중</h3>
-            <button type="button" class="now-add" data-key="doing" hidden>+ 추가</button>
+            <span class="now-tools" hidden>
+              <button type="button" data-key="doing" data-act="add">+추가</button>
+              <button type="button" data-key="doing" data-act="edit">수정</button>
+              <button type="button" data-key="doing" data-act="del">삭제</button>
+            </span>
           </div>
           <ul class="now-list" id="now-doing"></ul>
           <button type="button" class="now-more" id="now-more-doing" hidden></button>
@@ -59,7 +63,11 @@
         <article class="card">
           <div class="card-head">
             <h3>배우는 중</h3>
-            <button type="button" class="now-add" data-key="learning" hidden>+ 추가</button>
+            <span class="now-tools" hidden>
+              <button type="button" data-key="learning" data-act="add">+추가</button>
+              <button type="button" data-key="learning" data-act="edit">수정</button>
+              <button type="button" data-key="learning" data-act="del">삭제</button>
+            </span>
           </div>
           <ul class="now-list" id="now-learning"></ul>
           <button type="button" class="now-more" id="now-more-learning" hidden></button>
@@ -67,7 +75,11 @@
         <article class="card">
           <div class="card-head">
             <h3>읽는 중</h3>
-            <button type="button" class="now-add" data-key="reading" hidden>+ 추가</button>
+            <span class="now-tools" hidden>
+              <button type="button" data-key="reading" data-act="add">+추가</button>
+              <button type="button" data-key="reading" data-act="edit">수정</button>
+              <button type="button" data-key="reading" data-act="del">삭제</button>
+            </span>
           </div>
           <ul class="now-list" id="now-reading"></ul>
           <button type="button" class="now-more" id="now-more-reading" hidden></button>

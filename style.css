@@ -6,7 +6,7 @@
   --border: #e6e6e3;
   --accent: #3b66f0;
   --radius: 14px;
-  --max: 760px;
+  --max: 1120px;
 }
 :root[data-theme="dark"] {
   --bg: #0f1115;

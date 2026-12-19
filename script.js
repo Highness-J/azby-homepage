@@ -59,6 +59,7 @@
   }
   var NOW_KEYS = ['doing', 'learning', 'reading'];
   var NOW_LIMIT = 5;
+  var BOOK_MAX = 2000;
   var expanded = {};
   function cleanNow(o) {
     var out = emptyNow();
@@ -66,7 +67,16 @@
     out.updated = String(o.updated || '');
     NOW_KEYS.forEach(function (k) {
       out[k] = (Array.isArray(o[k]) ? o[k] : []).map(function (x) {
-        return { id: String(x.id || ''), text: String(x.text || '') };
+        var item = { id: String(x.id || ''), text: String(x.text || '') };
+        if (k === 'reading') {
+          if (x.title) item.title = String(x.title);
+          if (x.author) item.author = String(x.author);
+          if (x.content) item.content = String(x.content).slice(0, BOOK_MAX);
+          if (x.review) item.review = String(x.review);
+          var r = parseInt(x.rating, 10);
+          if (r >= 1 && r <= 5) item.rating = r;
+        }
+        return item;
       });
     });
     return out;
@@ -179,6 +189,24 @@
         var span = document.createElement('span');
         span.className = 'now-text';
         span.textContent = it.text;
+        if (k === 'reading') {
+          span.classList.add('clickable');
+          span.tabIndex = 0;
+          span.setAttribute('role', 'button');
+          span.title = '자세히 보기';
+          span.addEventListener('click', function () { openBook(it); });
+          span.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBook(it); }
+          });
+          if (it.rating) {
+            var st = document.createElement('span');
+            st.className = 'now-stars';
+            st.textContent = '★'.repeat(it.rating);
+            st.setAttribute('aria-label', '별점 ' + it.rating + '점');
+            span.appendChild(document.createTextNode(' '));
+            span.appendChild(st);
+          }
+        }
         li.appendChild(span);
         if (isAdmin()) {
           var act = document.createElement('span');
@@ -206,15 +234,17 @@
     var next = cleanNow(JSON.parse(JSON.stringify(now)));
     mut(next);
     next.updated = todayStr();
-    return persist(next, message, NOW_FILE).catch(function () {});
+    return persist(next, message, NOW_FILE).then(function () { return true; }, function () { return false; });
   }
   function addNow(k) {
+    if (k === 'reading') { openBook(null); return; }
     var text = prompt('추가할 내용을 입력하세요.');
     if (text === null || !text.trim()) return;
     text = text.trim().slice(0, 200);
     saveNow(function (n) { n[k].unshift({ id: 'i' + Date.now().toString(36), text: text }); }, '지금 추가: ' + text);
   }
   function editNow(k, it) {
+    if (k === 'reading') { openBook(it); return; }
     var text = prompt('내용을 수정하세요.', it.text);
     if (text === null || !text.trim()) return;
     text = text.trim().slice(0, 200);
@@ -233,6 +263,88 @@
   });
   document.querySelectorAll('.now-tools button').forEach(function (b) {
     b.addEventListener('click', function () { addNow(b.getAttribute('data-key')); });
+  });
+
+  /* 읽은 책 상세 화면 */
+  var bookDlg = $('book-dialog'), bookForm = $('book-form');
+  var bookStars = $('book-stars');
+  var bookId = null, bookRating = 0, starBtns = [];
+
+  for (var s = 1; s <= 5; s++) (function (n) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '★';
+    b.title = n + '점';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', n + '점');
+    b.addEventListener('click', function () { setRating(bookRating === n ? 0 : n); });
+    bookStars.appendChild(b);
+    starBtns.push(b);
+  })(s);
+
+  function setRating(n) {
+    bookRating = n;
+    starBtns.forEach(function (b, i) {
+      b.classList.toggle('on', i < n);
+      b.setAttribute('aria-checked', i + 1 === n ? 'true' : 'false');
+    });
+    $('book-score').textContent = n + ' / 5';
+  }
+  function updateCount() {
+    $('book-count').textContent = $('book-content').value.length + ' / ' + BOOK_MAX;
+  }
+  function splitText(text) {
+    var i = text.indexOf('/');
+    return i < 0 ? { title: text.trim(), author: '' }
+      : { title: text.slice(0, i).trim(), author: text.slice(i + 1).trim() };
+  }
+  function openBook(it) {
+    var admin = isAdmin();
+    bookId = it ? it.id : null;
+    var parts = it && it.title === undefined ? splitText(it.text) : null;
+    $('book-title').value = it ? (it.title !== undefined ? it.title : parts.title) : '';
+    $('book-author').value = it ? (it.author !== undefined ? it.author : (parts ? parts.author : '')) : '';
+    $('book-content').value = it && it.content ? it.content : '';
+    $('book-review').value = it && it.review ? it.review : '';
+    setRating(it && it.rating ? it.rating : 0);
+    updateCount();
+    $('book-heading').textContent = it ? (admin ? '읽은 책 수정' : '읽은 책') : '읽은 책 추가';
+    ['book-title', 'book-author', 'book-content', 'book-review'].forEach(function (id) { $(id).readOnly = !admin; });
+    starBtns.forEach(function (b) { b.disabled = !admin; });
+    $('book-save').hidden = !admin;
+    $('book-error').textContent = '';
+    bookDlg.showModal();
+  }
+  $('book-content').addEventListener('input', updateCount);
+  $('book-close').addEventListener('click', function () { bookDlg.close(); });
+  bookForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!isAdmin()) return;
+    var title = $('book-title').value.trim();
+    if (!title) { $('book-error').textContent = '책 제목을 입력하세요.'; return; }
+    var author = $('book-author').value.trim();
+    var entry = {
+      id: bookId || 'i' + Date.now().toString(36),
+      text: author ? title + '/ ' + author : title,
+      title: title,
+      author: author,
+      content: $('book-content').value.trim().slice(0, BOOK_MAX),
+      review: $('book-review').value.trim(),
+      rating: bookRating
+    };
+    var saveBtn = $('book-save');
+    saveBtn.disabled = true;
+    saveNow(function (n) {
+      if (bookId) {
+        n.reading = n.reading.map(function (x) { return x.id === bookId ? entry : x; });
+      } else {
+        n.reading.unshift(entry);
+      }
+    }, (bookId ? '읽은 책 수정: ' : '읽은 책 추가: ') + entry.text).then(function (ok) {
+      saveBtn.disabled = false;
+      if (ok) bookDlg.close();
+      else $('book-error').textContent = statusEl.textContent || '저장하지 못했습니다.';
+    });
   });
 
   /* 화면: 기록 */

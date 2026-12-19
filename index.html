@@ -160,6 +160,35 @@
     </form>
   </dialog>
 
+  <dialog id="book-dialog" class="admin-dialog book-dialog">
+    <form id="book-form">
+      <h3 id="book-heading">읽은 책</h3>
+      <label>책 제목
+        <input type="text" id="book-title" maxlength="100" required>
+      </label>
+      <label>저자
+        <input type="text" id="book-author" maxlength="100">
+      </label>
+      <label>책 내용
+        <textarea id="book-content" rows="10" maxlength="2000" placeholder="줄거리, 인상 깊었던 부분 등 (최대 2000자)"></textarea>
+        <span class="muted char-count" id="book-count">0 / 2000</span>
+      </label>
+      <label>한줄 평가
+        <input type="text" id="book-review" maxlength="100">
+      </label>
+      <div class="rating-field">
+        <span class="rating-label">점수주기</span>
+        <div class="stars" id="book-stars" role="radiogroup" aria-label="점수주기"></div>
+        <span class="muted" id="book-score">0 / 5</span>
+      </div>
+      <p id="book-error" class="error" role="alert"></p>
+      <div class="form-actions">
+        <button type="submit" class="btn small" id="book-save">저장</button>
+        <button type="button" class="btn small ghost" id="book-close">닫기</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="script.js"></script>
 </body>
 </html>

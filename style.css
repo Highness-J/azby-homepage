@@ -1,12 +1,12 @@
 /* 조용한 서재: 인사와 날씨, 바로가기, 메모와 책장 */
-:root{--bg:#eef1ee;--card:#fbfcfa;--ink:#1f2b2a;--sub:#5d6b68;--line:#d3dad5;--accent:#6b3f69;--on:#fff;--d:"Gowun Batang",serif;--b:"Gowun Dodum",sans-serif}
+:root{--bg:#eef1ee;--card:#fbfcfa;--ink:#1f2b2a;--sub:#5d6b68;--line:#d3dad5;--accent:#6b3f69;--on:#fff;--font:"Pretendard Variable",sans-serif}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141a1a;--card:#1d2524;--ink:#e4ebe7;--sub:#9cada8;--line:#32403d;--accent:#cfa0cb;--on:#1d1020}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#141a1a;--card:#1d2524;--ink:#e4ebe7;--sub:#9cada8;--line:#32403d;--accent:#cfa0cb;--on:#1d1020}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--b)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--font)}
 main{max-width:920px;margin:auto;padding:40px 20px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
-h1,h2{font-family:var(--d);margin:0;line-height:1.4}
+h1,h2{font-family:var(--font);margin:0;line-height:1.4}
 h1{font-size:2rem}
 h2{font-size:1.25rem;margin-bottom:10px}
 a{color:inherit}
@@ -26,7 +26,7 @@ form.row{display:flex}
 /* 날씨 */
 #weather{margin:14px 0 6px;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 #wdays{display:flex;flex-wrap:wrap;gap:4px 32px}
-.big{font:700 1.6rem var(--d);margin:0 8px;font-variant-numeric:tabular-nums}
+.big{font:700 1.6rem var(--font);margin:0 8px;font-variant-numeric:tabular-nums}
 #week{list-style:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0;padding:10px 0 0;border-top:1px solid var(--line)}
 #week li{display:grid;justify-items:center;padding:4px 0;border:1px solid transparent;border-radius:8px;font-size:.82rem;line-height:1.5;text-align:center;font-variant-numeric:tabular-nums}
 #week li.today{border-color:var(--accent)}
@@ -48,11 +48,11 @@ form.row{display:flex}
 .note{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
 .text{white-space:pre-wrap}
 #shelf{display:flex;align-items:flex-end;gap:4px;overflow-x:auto;border-bottom:8px solid var(--line);padding-top:6px;min-height:196px}
-.spine{flex:none;width:42px;writing-mode:vertical-rl;text-orientation:mixed;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:700 .9rem var(--d);color:#fff;border:0;border-radius:3px 3px 0 0;padding:12px 8px;transition:transform .15s}
+.spine{flex:none;width:42px;writing-mode:vertical-rl;text-orientation:mixed;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:700 .9rem var(--font);color:#fff;border:0;border-radius:3px 3px 0 0;padding:12px 8px;transition:transform .15s}
 .spine:hover,.spine[aria-pressed="true"]{transform:translateY(-5px)}
 #open{min-height:90px;padding:12px 0;overflow-wrap:anywhere}
 .stars{color:var(--accent);letter-spacing:1px}
-.review{font-family:var(--d);margin:4px 0}
+.review{font-family:var(--font);margin:4px 0}
 
 footer{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px}
 dialog{width:calc(100% - 32px);max-width:420px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:20px}

@@ -1,476 +1,496 @@
 (function () {
   'use strict';
 
-  /* ---------- 테마 / 연도 ---------- */
-  var root = document.documentElement;
-  var saved = localStorage.getItem('theme');
-  var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  root.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  // 브라우저가 저장소를 막아도 화면은 동작하도록 감싼다
+  const pref = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } },
+    remove(k) { try { localStorage.removeItem(k); } catch (e) { /* 저장 불가 */ } }
+  };
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
-  document.getElementById('theme-toggle').addEventListener('click', function () {
-    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    localStorage.setItem('theme', next);
+  /* ---------- 테마 / 인사 ---------- */
+  const root = document.documentElement;
+  if (pref.get('theme')) root.dataset.theme = pref.get('theme');
+  $('theme-toggle').addEventListener('click', () => {
+    const dark = root.dataset.theme
+      ? root.dataset.theme === 'dark'
+      : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    pref.set('theme', root.dataset.theme);
   });
-  document.getElementById('year').textContent = new Date().getFullYear();
 
-  /* ---------- 기록(Notes) ---------- */
-  var REPO = 'Highness-J/azby-homepage';
-  var FILE = 'notes.json';
-  var NOW_FILE = 'now.json';
-  var BRANCH = 'main';
-  function api(file) { return 'https://api.github.com/repos/' + REPO + '/contents/' + file; }
-  var AUTHOR = { name: 'Highness-J', email: '356596359+Highness-J@users.noreply.github.com' };
-  var TOKEN_KEY = 'azby_gh_token';
+  const now = new Date(), hour = now.getHours();
+  $('date').textContent = now.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+  $('hello').textContent = hour < 5 ? '늦은 밤이에요' : hour < 11 ? '좋은 아침이에요' : hour < 18 ? '좋은 오후예요' : '편안한 저녁이에요';
 
-  var $ = function (id) { return document.getElementById(id); };
-  var listEl = $('notes-list'), adminBar = $('admin-bar'), statusEl = $('admin-status');
-  var form = $('note-form'), dialog = $('admin-dialog');
+  /* ---------- 날씨 (Open-Meteo, 키 없음) ---------- */
+  const PLACES = {
+    '서울': [37.5665, 126.978], '인천': [37.4563, 126.7052], '수원': [37.2636, 127.0286],
+    '춘천': [37.8813, 127.7298], '강릉': [37.7519, 128.8761], '청주': [36.6424, 127.489],
+    '대전': [36.3504, 127.3845], '전주': [35.8242, 127.148], '광주': [35.1595, 126.8526],
+    '대구': [35.8714, 128.6014], '울산': [35.5384, 129.3114], '부산': [35.1796, 129.0756],
+    '제주': [33.4996, 126.5312]
+  };
+  const WEATHER_KEY = 'azby_weather', PLACE_KEY = 'azby_place';
 
-  var notes = [];
-  var sha = null;          // 관리자 모드에서 저장할 때 필요한 파일 버전 (notes.json)
-  var nowSha = null;       // now.json 버전
-  var now = emptyNow();
-  var busy = false;
+  function describe(code) {
+    if (code === 0) return ['☀️', '맑음'];
+    if (code <= 2) return ['🌤️', '구름 조금'];
+    if (code === 3) return ['☁️', '흐림'];
+    if (code <= 48) return ['🌫️', '안개'];
+    if (code <= 57) return ['🌦️', '이슬비'];
+    if (code <= 67) return ['🌧️', '비'];
+    if (code <= 77) return ['🌨️', '눈'];
+    if (code <= 82) return ['🌧️', '소나기'];
+    if (code <= 86) return ['🌨️', '눈'];
+    return ['⛈️', '뇌우'];
+  }
 
-  function emptyNow() { return { updated: '', doing: [], learning: [], reading: [] }; }
-  function token() { return localStorage.getItem(TOKEN_KEY); }
-  function isAdmin() { return !!token() && sha !== null && nowSha !== null; }
+  function drawWeather(daily) {
+    const day = date => {
+      const i = daily ? daily.time.indexOf(ymd(date)) : -1;
+      if (i < 0 || daily.temperature_2m_max[i] == null || daily.weather_code[i] == null) return null;
+      const [icon, text] = describe(daily.weather_code[i]);
+      return {
+        icon, text,
+        high: Math.round(daily.temperature_2m_max[i]),
+        low: Math.round(daily.temperature_2m_min[i]),
+        rain: daily.precipitation_probability_max[i]
+      };
+    };
+    const today = new Date();
+    [['y', addDays(today, -1)], ['t', today]].forEach(([p, date]) => {
+      const w = day(date);
+      $(p + '-temp').textContent = w ? w.high + '° / ' + w.low + '°' : '–';
+      $(p + '-text').textContent = w ? w.text + (p === 't' && w.rain != null ? ' · 비·눈 ' + w.rain + '%' : '') : '';
+    });
+    const monday = addDays(today, -((today.getDay() + 6) % 7));
+    $('week').replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map(n => {
+      const date = addDays(monday, n), w = day(date);
+      const li = el('li', ymd(date) === ymd(today) ? 'today' : '');
+      const icon = el('span', 'icon', w ? w.icon : '·');
+      if (w) { icon.setAttribute('role', 'img'); icon.setAttribute('aria-label', w.text); li.title = w.text; }
+      li.append(
+        el('span', 'sub', '월화수목금토일'[n] + ' ' + date.getDate()),
+        icon,
+        el('span', '', w ? w.high + '°' : '–'),
+        el('span', 'sub', w ? w.low + '°' : '–')
+      );
+      return li;
+    }));
+  }
 
+  let weatherSeq = 0;
+  async function loadWeather() {
+    const place = $('place').value, [lat, lon] = PLACES[place], seq = ++weatherSeq;
+    let cached = null;
+    try { cached = JSON.parse(pref.get(WEATHER_KEY)); } catch (e) { /* 손상된 캐시는 무시 */ }
+    if (!cached || cached.place !== place) cached = null;
+    drawWeather(cached && cached.daily);
+    $('wstatus').textContent = '날씨를 불러오는 중…';
+    try {
+      const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        '&timezone=Asia%2FSeoul&past_days=7&forecast_days=7');
+      if (!res.ok) throw new Error(res.status);
+      const daily = (await res.json()).daily;
+      if (seq !== weatherSeq) return;
+      drawWeather(daily);
+      pref.set(WEATHER_KEY, JSON.stringify({ place, daily, got: ymd(new Date()) }));
+      $('wstatus').textContent = '';
+    } catch (e) {
+      if (seq !== weatherSeq) return;
+      $('wstatus').textContent = cached
+        ? '날씨를 새로 받지 못해 ' + cached.got + '에 받은 값을 보여줘요.'
+        : '날씨를 불러오지 못했어요.';
+    }
+  }
+  $('place').append(...Object.keys(PLACES).map(name => new Option(name, name)));
+  $('place').value = PLACES[pref.get(PLACE_KEY)] ? pref.get(PLACE_KEY) : '서울';
+  $('place').addEventListener('change', () => { pref.set(PLACE_KEY, $('place').value); loadWeather(); });
+
+  /* ---------- 저장소 (GitHub의 data.json) ---------- */
+  const REPO = 'Highness-J/azby-homepage';
+  const FILE = 'data.json';
+  const BRANCH = 'main';
+  const AUTHOR = { name: 'Highness-J', email: '356596359+Highness-J@users.noreply.github.com' };
+  const TOKEN_KEY = 'azby_gh_token';
+  const API = 'https://api.github.com/repos/' + REPO;
+
+  let data = { links: [], notes: [], books: [] };
+  let admin = false, loaded = false;
+  let picked = null, editLink = null, editNote = null, editBook = null;
+
+  const setStatus = msg => { $('status').textContent = msg; };
+  const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  function normalize(o) {
+    const list = k => (o && Array.isArray(o[k]) ? o[k] : []);
+    return { links: list('links'), notes: list('notes'), books: list('books') };
+  }
   function decodeB64(b64) {
-    var bin = atob(b64.replace(/\s/g, ''));
-    var bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder('utf-8').decode(bytes);
+    return new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
   }
   function encodeB64(text) {
-    var bytes = new TextEncoder().encode(text), bin = '';
-    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    let bin = '';
+    new TextEncoder().encode(text).forEach(b => { bin += String.fromCharCode(b); });
     return btoa(bin);
   }
-  function ghHeaders() {
-    return { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token() };
-  }
-  function clean(arr) {
-    if (!Array.isArray(arr)) return [];
-    return arr.map(function (n) {
-      return { id: String(n.id || ''), date: String(n.date || ''), title: String(n.title || ''), body: String(n.body || '') };
-    });
-  }
-  var NOW_KEYS = ['doing', 'learning', 'reading'];
-  var NOW_LIMIT = 5;
-  var BOOK_MAX = 2000;
-  var expanded = {};
-  function cleanNow(o) {
-    var out = emptyNow();
-    o = o && typeof o === 'object' ? o : {};
-    out.updated = String(o.updated || '');
-    NOW_KEYS.forEach(function (k) {
-      out[k] = (Array.isArray(o[k]) ? o[k] : []).map(function (x) {
-        var item = { id: String(x.id || ''), text: String(x.text || '') };
-        if (k === 'reading') {
-          if (x.title) item.title = String(x.title);
-          if (x.author) item.author = String(x.author);
-          if (x.content) item.content = String(x.content).slice(0, BOOK_MAX);
-          if (x.review) item.review = String(x.review);
-          var r = parseInt(x.rating, 10);
-          if (r >= 1 && r <= 5) item.rating = r;
-        }
-        return item;
-      });
-    });
-    return out;
-  }
-  function todayStr() {
-    var d = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-  }
-  function setStatus(msg, isErr) {
-    statusEl.textContent = msg || '';
-    statusEl.style.color = isErr ? '#d33' : '';
+
+  async function gh(url, options) {
+    const res = await fetch(url, Object.assign({ cache: 'no-store' }, options, {
+      headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + pref.get(TOKEN_KEY) }
+    }));
+    if (res.ok) return res.json();
+    const err = new Error(
+      res.status === 401 ? '토큰이 만료되었거나 잘못됐어요. 다시 로그인하세요.'
+        : res.status === 403 || res.status === 404 ? '권한이 없어요. 토큰의 Contents 읽기·쓰기 권한을 확인하세요. (' + res.status + ')'
+          : 'GitHub 요청에 실패했어요. (' + res.status + ')');
+    err.status = res.status;
+    throw err;
   }
 
-  /* 읽기: 방문자는 공개 파일, 관리자는 GitHub API(항상 최신) */
-  function loadPublic() {
-    return fetch(FILE, { cache: 'no-cache' }).then(function (r) {
-      if (!r.ok) throw new Error('불러오기 실패 (' + r.status + ')');
-      return r.json();
-    }).then(function (data) { notes = clean(data); sha = null; });
+  async function fetchLatest() {
+    const file = await gh(API + '/contents/' + FILE + '?ref=' + BRANCH);
+    // 1MB가 넘으면 contents API는 내용을 비워 보내므로 blob으로 다시 받는다
+    const content = file.content || (await gh(API + '/git/blobs/' + file.sha)).content;
+    return { sha: file.sha, data: normalize(JSON.parse(decodeB64(content))) };
   }
-  function loadNowPublic() {
-    return fetch(NOW_FILE, { cache: 'no-cache' }).then(function (r) {
-      if (!r.ok) throw new Error('불러오기 실패 (' + r.status + ')');
-      return r.json();
-    }).then(function (data) { now = cleanNow(data); nowSha = null; });
-  }
-  function ghGet(file) {
-    return fetch(api(file) + '?ref=' + BRANCH, { headers: ghHeaders(), cache: 'no-store' }).then(function (r) {
-      if (r.status === 401 || r.status === 403) {
-        localStorage.removeItem(TOKEN_KEY);
-        throw new Error('토큰이 만료되었거나 권한이 없습니다. 다시 로그인하세요.');
+
+  let loadSeq = 0;
+  async function load() {
+    const seq = ++loadSeq;
+    admin = false;
+    loaded = false;
+    let notice = '보기 전용이에요. 아래 "로그인"을 누르면 쓰고 고칠 수 있어요.';
+    if (pref.get(TOKEN_KEY)) {
+      try {
+        const latest = await fetchLatest();
+        if (seq !== loadSeq) return;
+        data = latest.data;
+        admin = loaded = true;
+        notice = '기록은 GitHub 저장소에 저장돼요.';
+      } catch (e) {
+        if (e.status === 401) pref.remove(TOKEN_KEY);
+        notice = e.message;
       }
-      if (!r.ok) throw new Error('불러오기 실패 (' + r.status + ')');
-      return r.json();
-    });
-  }
-  function loadAdmin() {
-    return Promise.all([ghGet(FILE), ghGet(NOW_FILE)]).then(function (res) {
-      notes = clean(JSON.parse(decodeB64(res[0].content)));
-      sha = res[0].sha;
-      now = cleanNow(JSON.parse(decodeB64(res[1].content)));
-      nowSha = res[1].sha;
-    });
-  }
-  function loadPublicAll() { return Promise.all([loadPublic(), loadNowPublic()]); }
-  function load() {
-    var p = token() ? loadAdmin().catch(function (e) {
-      setStatus(e.message, true);
-      return loadPublicAll();
-    }) : loadPublicAll();
-    return p.then(render).catch(function (e) {
-      listEl.textContent = '';
-      var li = document.createElement('li');
-      li.className = 'muted';
-      li.textContent = '기록을 불러오지 못했습니다. ' + e.message;
-      listEl.appendChild(li);
-    });
-  }
-
-  /* 쓰기: 바뀐 목록 전체를 notes.json 한 파일로 커밋 */
-  function persist(next, message, file) {
-    file = file || FILE;
-    var isNow = file === NOW_FILE;
-    if (busy) return Promise.reject(new Error('저장 중입니다. 잠시 기다려주세요.'));
-    busy = true;
-    setStatus('저장 중…');
-    var body = {
-      message: message,
-      content: encodeB64(JSON.stringify(next, null, 2) + '\n'),
-      sha: isNow ? nowSha : sha,
-      branch: BRANCH,
-      committer: AUTHOR,
-      author: AUTHOR
-    };
-    return fetch(api(file), {
-      method: 'PUT',
-      headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()),
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      if (r.status === 409 || r.status === 422) {
-        return loadAdmin().then(render).then(function () {
-          throw new Error('다른 곳에서 먼저 수정되어 최신 내용으로 새로고침했습니다. 다시 시도하세요.');
-        });
-      }
-      if (r.status === 401 || r.status === 403 || r.status === 404) {
-        throw new Error('저장 권한이 없습니다. 토큰의 Contents 쓰기 권한을 확인하세요. (' + r.status + ')');
-      }
-      if (!r.ok) throw new Error('저장 실패 (' + r.status + ')');
-      return r.json();
-    }).then(function (res) {
-      if (isNow) { nowSha = res.content.sha; now = next; } else { sha = res.content.sha; notes = next; }
-      render();
-      setStatus('저장되었습니다. 방문자 화면에는 1~2분 뒤 반영됩니다.');
-    }).catch(function (e) {
-      setStatus(e.message, true);
-      throw e;
-    }).then(function () { busy = false; }, function (e) { busy = false; throw e; });
-  }
-
-  /* 화면: 지금(Now) */
-  function renderNow() {
-    NOW_KEYS.forEach(function (k) {
-      var ul = $('now-' + k);
-      ul.textContent = '';
-      var items = now[k];
-      var collapsed = items.length > NOW_LIMIT && !expanded[k];
-      items.forEach(function (it, idx) {
-        if (collapsed && idx >= NOW_LIMIT) return;
-        var li = document.createElement('li');
-        var span = document.createElement('span');
-        span.className = 'now-text';
-        span.textContent = it.text;
-        if (k === 'reading') {
-          span.classList.add('clickable');
-          span.tabIndex = 0;
-          span.setAttribute('role', 'button');
-          span.title = '자세히 보기';
-          span.addEventListener('click', function () { openBook(it); });
-          span.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBook(it); }
-          });
-          if (it.rating) {
-            var st = document.createElement('span');
-            st.className = 'now-stars';
-            st.textContent = '★'.repeat(it.rating);
-            st.setAttribute('aria-label', '별점 ' + it.rating + '점');
-            span.appendChild(document.createTextNode(' '));
-            span.appendChild(st);
-          }
-        }
-        li.appendChild(span);
-        if (isAdmin()) {
-          var act = document.createElement('span');
-          act.className = 'now-item-actions';
-          var edit = document.createElement('button');
-          edit.type = 'button'; edit.textContent = '+'; edit.title = '수정'; edit.setAttribute('aria-label', '수정');
-          edit.addEventListener('click', function () { editNow(k, it); });
-          var del = document.createElement('button');
-          del.type = 'button'; del.textContent = '−'; del.title = '삭제'; del.setAttribute('aria-label', '삭제');
-          del.addEventListener('click', function () { removeNow(k, it); });
-          act.appendChild(edit); act.appendChild(del);
-          li.appendChild(act);
-        }
-        ul.appendChild(li);
-      });
-      var more = $('now-more-' + k);
-      more.hidden = items.length <= NOW_LIMIT;
-      more.textContent = expanded[k] ? '접기 −' : '더보기 + (' + (items.length - NOW_LIMIT) + ')';
-    });
-    document.querySelectorAll('.now-tools').forEach(function (b) { b.hidden = !isAdmin(); });
-    var t = $('now-updated');
-    if (now.updated) { t.textContent = now.updated; t.setAttribute('datetime', now.updated); }
-  }
-  function saveNow(mut, message) {
-    var next = cleanNow(JSON.parse(JSON.stringify(now)));
-    mut(next);
-    next.updated = todayStr();
-    return persist(next, message, NOW_FILE).then(function () { return true; }, function () { return false; });
-  }
-  function addNow(k) {
-    if (k === 'reading') { openBook(null); return; }
-    var text = prompt('추가할 내용을 입력하세요.');
-    if (text === null || !text.trim()) return;
-    text = text.trim().slice(0, 200);
-    saveNow(function (n) { n[k].unshift({ id: 'i' + Date.now().toString(36), text: text }); }, '지금 추가: ' + text);
-  }
-  function editNow(k, it) {
-    if (k === 'reading') { openBook(it); return; }
-    var text = prompt('내용을 수정하세요.', it.text);
-    if (text === null || !text.trim()) return;
-    text = text.trim().slice(0, 200);
-    saveNow(function (n) {
-      n[k].forEach(function (x) { if (x.id === it.id) x.text = text; });
-    }, '지금 수정: ' + text);
-  }
-  function removeNow(k, it) {
-    if (!confirm('"' + it.text + '" 항목을 삭제할까요?')) return;
-    saveNow(function (n) {
-      n[k] = n[k].filter(function (x) { return x.id !== it.id; });
-    }, '지금 삭제: ' + it.text);
-  }
-  NOW_KEYS.forEach(function (k) {
-    $('now-more-' + k).addEventListener('click', function () { expanded[k] = !expanded[k]; renderNow(); });
-  });
-  document.querySelectorAll('.now-tools button').forEach(function (b) {
-    b.addEventListener('click', function () { addNow(b.getAttribute('data-key')); });
-  });
-
-  /* 읽은 책 상세 화면 */
-  var bookDlg = $('book-dialog'), bookForm = $('book-form');
-  var bookStars = $('book-stars');
-  var bookId = null, bookRating = 0, starBtns = [];
-
-  for (var s = 1; s <= 5; s++) (function (n) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = '★';
-    b.title = n + '점';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-label', n + '점');
-    b.addEventListener('click', function () { setRating(bookRating === n ? 0 : n); });
-    bookStars.appendChild(b);
-    starBtns.push(b);
-  })(s);
-
-  function setRating(n) {
-    bookRating = n;
-    starBtns.forEach(function (b, i) {
-      b.classList.toggle('on', i < n);
-      b.setAttribute('aria-checked', i + 1 === n ? 'true' : 'false');
-    });
-    $('book-score').textContent = n + ' / 5';
-  }
-  function updateCount() {
-    $('book-count').textContent = $('book-content').value.length + ' / ' + BOOK_MAX;
-  }
-  function splitText(text) {
-    var i = text.indexOf('/');
-    return i < 0 ? { title: text.trim(), author: '' }
-      : { title: text.slice(0, i).trim(), author: text.slice(i + 1).trim() };
-  }
-  function openBook(it) {
-    var admin = isAdmin();
-    bookId = it ? it.id : null;
-    var parts = it && it.title === undefined ? splitText(it.text) : null;
-    $('book-title').value = it ? (it.title !== undefined ? it.title : parts.title) : '';
-    $('book-author').value = it ? (it.author !== undefined ? it.author : (parts ? parts.author : '')) : '';
-    $('book-content').value = it && it.content ? it.content : '';
-    $('book-review').value = it && it.review ? it.review : '';
-    setRating(it && it.rating ? it.rating : 0);
-    updateCount();
-    $('book-heading').textContent = it ? (admin ? '읽은 책 수정' : '읽은 책') : '읽은 책 추가';
-    ['book-title', 'book-author', 'book-content', 'book-review'].forEach(function (id) { $(id).readOnly = !admin; });
-    starBtns.forEach(function (b) { b.disabled = !admin; });
-    $('book-save').hidden = !admin;
-    $('book-error').textContent = '';
-    bookDlg.showModal();
-  }
-  $('book-content').addEventListener('input', updateCount);
-  $('book-close').addEventListener('click', function () { bookDlg.close(); });
-  bookForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (!isAdmin()) return;
-    var title = $('book-title').value.trim();
-    if (!title) { $('book-error').textContent = '책 제목을 입력하세요.'; return; }
-    var author = $('book-author').value.trim();
-    var entry = {
-      id: bookId || 'i' + Date.now().toString(36),
-      text: author ? title + '/ ' + author : title,
-      title: title,
-      author: author,
-      content: $('book-content').value.trim().slice(0, BOOK_MAX),
-      review: $('book-review').value.trim(),
-      rating: bookRating
-    };
-    var saveBtn = $('book-save');
-    saveBtn.disabled = true;
-    saveNow(function (n) {
-      if (bookId) {
-        n.reading = n.reading.map(function (x) { return x.id === bookId ? entry : x; });
-      } else {
-        n.reading.unshift(entry);
-      }
-    }, (bookId ? '읽은 책 수정: ' : '읽은 책 추가: ') + entry.text).then(function (ok) {
-      saveBtn.disabled = false;
-      if (ok) bookDlg.close();
-      else $('book-error').textContent = statusEl.textContent || '저장하지 못했습니다.';
-    });
-  });
-
-  /* 화면: 기록 */
-  function render() {
-    renderNow();
-    var sorted = notes.slice().sort(function (a, b) {
-      return (b.date + b.id).localeCompare(a.date + a.id);
-    });
-    listEl.textContent = '';
-    if (!sorted.length) {
-      var empty = document.createElement('li');
-      empty.className = 'muted';
-      empty.textContent = '아직 기록이 없습니다.';
-      listEl.appendChild(empty);
     }
-    sorted.forEach(function (n) {
-      var li = document.createElement('li');
-      var time = document.createElement('time');
-      time.textContent = n.date;
-      time.setAttribute('datetime', n.date);
-      var box = document.createElement('div');
-      var h = document.createElement('h3');
-      h.textContent = n.title;
-      var p = document.createElement('p');
-      p.className = 'note-body';
-      p.textContent = n.body;
-      box.appendChild(h);
-      box.appendChild(p);
-      if (isAdmin()) {
-        var act = document.createElement('div');
-        act.className = 'note-actions';
-        var edit = document.createElement('button');
-        edit.type = 'button'; edit.textContent = '수정';
-        edit.addEventListener('click', function () { openForm(n); });
-        var del = document.createElement('button');
-        del.type = 'button'; del.textContent = '삭제';
-        del.addEventListener('click', function () { removeNote(n); });
-        act.appendChild(edit); act.appendChild(del);
-        box.appendChild(act);
+    if (!loaded) {
+      try {
+        const res = await fetch(FILE, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(res.status);
+        const json = await res.json();
+        if (seq !== loadSeq) return;
+        data = normalize(json);
+        loaded = true;
+      } catch (e) {
+        notice = location.protocol === 'file:'
+          ? '파일로 직접 열면 기록을 읽을 수 없어요. azby.co.kr이나 로컬 서버로 열어 주세요.'
+          : '기록을 불러오지 못했어요. 새로고침해 주세요.';
       }
-      li.appendChild(time);
-      li.appendChild(box);
-      listEl.appendChild(li);
+    }
+    if (seq !== loadSeq) return;
+    setStatus(notice);
+    render();
+  }
+
+  // 저장은 차례대로: 최신 파일을 받아 이번 변경만 반영해 커밋한다 (다른 기기의 수정 보존)
+  let queue = Promise.resolve();
+  function save(change, message) {
+    const job = queue.then(async () => {
+      setStatus('저장 중…');
+      for (let attempt = 0; ; attempt++) {
+        const latest = await fetchLatest();
+        change(latest.data);
+        try {
+          await gh(API + '/contents/' + FILE, {
+            method: 'PUT',
+            body: JSON.stringify({
+              message, branch: BRANCH, sha: latest.sha, author: AUTHOR, committer: AUTHOR,
+              content: encodeB64(JSON.stringify(latest.data, null, 2) + '\n')
+            })
+          });
+        } catch (e) {
+          if (e.status === 409 && attempt < 2) {
+            await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+            continue;
+          }
+          throw e;
+        }
+        data = latest.data;
+        render();
+        setStatus('저장했어요. 로그인하지 않은 화면에는 1~2분 뒤 반영돼요.');
+        return;
+      }
     });
-    adminBar.hidden = !isAdmin();
+    queue = job.catch(() => {});
+    return job.then(() => true, async e => {
+      if (e.status === 401) {
+        pref.remove(TOKEN_KEY);
+        await load();
+      }
+      setStatus('저장하지 못했어요. ' + e.message);
+      return false;
+    });
   }
 
-  function openForm(n) {
-    form.hidden = false;
-    $('note-id').value = n ? n.id : '';
-    $('note-date').value = n ? n.date : todayStr();
-    $('note-title').value = n ? n.title : '';
-    $('note-body').value = n ? n.body : '';
-    $('note-title').focus();
-    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-  function closeForm() { form.hidden = true; form.reset(); }
+  const upsert = (list, item) => {
+    const i = list.findIndex(x => x.id === item.id);
+    if (i < 0) list.push(item); else list[i] = item;
+  };
 
-  function removeNote(n) {
-    if (!confirm('"' + n.title + '" 글을 삭제할까요?\n(되돌릴 수는 없지만 GitHub 커밋 기록에는 남습니다.)')) return;
-    persist(notes.filter(function (x) { return x.id !== n.id; }), '기록 삭제: ' + n.title).catch(function () {});
+  const replace = (list, item) => {
+    if (!list.some(x => x.id === item.id)) throw new Error('다른 곳에서 이미 지운 항목이에요. 취소를 누른 뒤 새로고침해 주세요.');
+    upsert(list, item);
+  };
+
+  /* ---------- 화면 ---------- */
+  const HUES = ['#4d6b63', '#6b3f69', '#3f5573', '#7a5140', '#55603a', '#7d3f4c'];
+  const short = s => (s.length > 30 ? s.slice(0, 30) + '…' : s);
+
+  function miniButton(label, onClick) {
+    const b = el('button', 'mini', label);
+    b.type = 'button';
+    b.addEventListener('click', () => onClick(b));
+    return b;
+  }
+  // 두 번 눌러야 지워진다
+  function deleteButton(kind, item, name) {
+    return miniButton('지우기', b => {
+      if (!b.dataset.sure) {
+        b.dataset.sure = 1;
+        b.textContent = '한 번 더 누르면 지워요';
+        return;
+      }
+      b.disabled = true;
+      save(d => { d[kind] = d[kind].filter(x => x.id !== item.id); }, '삭제: ' + short(name)).then(ok => {
+        if (!ok) { b.disabled = false; return; }
+        if (editLink && editLink.id === item.id) resetLinkForm();
+        if (editNote && editNote.id === item.id) resetNoteForm();
+        if (editBook && editBook.id === item.id) resetBookForm();
+      });
+    });
   }
 
-  $('note-new').addEventListener('click', function () { openForm(null); });
-  $('note-cancel').addEventListener('click', closeForm);
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var id = $('note-id').value;
-    var entry = {
-      id: id || 'n' + Date.now().toString(36),
-      date: $('note-date').value,
-      title: $('note-title').value.trim(),
-      body: $('note-body').value.trim()
+  function renderLinks() {
+    $('links').replaceChildren(...data.links.slice().sort((a, b) => a.at - b.at).map(l => {
+      const d = el('div', 'link'), a = el('a', '', l.name);
+      if (/^https?:\/\//i.test(l.url)) a.href = l.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      d.append(a);
+      if (admin) d.append(miniButton('고치기', () => startLinkEdit(l)), deleteButton('links', l, l.name));
+      return d;
+    }));
+  }
+
+  function renderNotes() {
+    const notes = data.notes.slice().sort((a, b) => b.at - a.at);
+    $('notes').replaceChildren(...notes.map(n => {
+      const d = el('div', 'note'), meta = el('div', 'sub', new Date(n.at).toLocaleDateString('ko-KR'));
+      if (admin) meta.append(miniButton('고치기', () => startNoteEdit(n)), deleteButton('notes', n, n.text.split('\n')[0]));
+      d.append(el('div', 'text', n.text), meta);
+      return d;
+    }));
+    if (loaded && !notes.length) $('notes').append(el('div', 'sub', '아직 적어둔 생각이 없어요.'));
+  }
+
+  let shownBook = null;
+  function renderBooks() {
+    const books = data.books.slice().sort((a, b) => a.at - b.at);
+    const current = books.find(b => b.id === picked) || books[books.length - 1];
+    const shelf = $('shelf'), scrolled = shelf.scrollLeft;
+    $('count').textContent = books.length ? books.length + '권' : '';
+    shelf.replaceChildren(...books.map((b, i) => {
+      const s = el('button', 'spine', b.title);
+      s.type = 'button';
+      s.style.background = HUES[i % HUES.length];
+      s.style.height = 150 + (b.title.length * 17) % 40 + 'px';
+      s.setAttribute('aria-pressed', b === current);
+      s.title = b.title;
+      s.addEventListener('click', () => { picked = b.id; renderBooks(); });
+      return s;
+    }));
+    shelf.scrollLeft = scrolled;
+    // 고른 책이 바뀌면 책장 안에서 보이도록 옮긴다
+    if (current && current.id !== shownBook) {
+      const spine = shelf.children[books.indexOf(current)];
+      const box = shelf.getBoundingClientRect(), r = spine.getBoundingClientRect();
+      if (r.right > box.right) shelf.scrollLeft += r.right - box.right;
+      else if (r.left < box.left) shelf.scrollLeft -= box.left - r.left;
+      shownBook = current.id;
+    }
+
+    const open = $('open');
+    open.replaceChildren();
+    if (!current) {
+      if (loaded) open.append(el('div', 'sub', '아직 꽂은 책이 없어요.'));
+      return;
+    }
+    open.append(el('strong', '', current.title));
+    if (current.author) open.append(el('span', 'sub', ' · ' + current.author));
+    if (current.rating) {
+      const stars = el('div', 'stars', '★'.repeat(current.rating) + '☆'.repeat(5 - current.rating));
+      stars.setAttribute('role', 'img');
+      stars.setAttribute('aria-label', '별점 ' + current.rating + '점');
+      open.append(stars);
+    }
+    if (current.review) open.append(el('div', 'review', '“' + current.review.replace(/^["“]|["”]$/g, '') + '”'));
+    open.append(el('div', 'text', current.text || '아직 남긴 느낌이 없어요.'));
+    if (admin) open.append(miniButton('고치기', () => startBookEdit(current)), deleteButton('books', current, current.title));
+  }
+
+  function render() {
+    ['linkform', 'noteform', 'bookform'].forEach(id => { $(id).hidden = !admin; });
+    $('admin-link').textContent = pref.get(TOKEN_KEY) ? '로그아웃' : '로그인';
+    renderLinks();
+    renderNotes();
+    renderBooks();
+  }
+
+  /* ---------- 입력 ---------- */
+  function resetLinkForm() {
+    editLink = null;
+    $('linkform').reset();
+    $('link-save').textContent = '추가';
+    $('link-cancel').hidden = true;
+  }
+  function startLinkEdit(l) {
+    editLink = l;
+    $('lname').value = l.name;
+    $('lurl').value = l.url;
+    $('link-save').textContent = '고치기';
+    $('link-cancel').hidden = false;
+    $('lname').focus();
+  }
+  function resetNoteForm() {
+    editNote = null;
+    $('noteform').reset();
+    $('note-save').textContent = '적어두기';
+    $('note-cancel').hidden = true;
+  }
+  function startNoteEdit(n) {
+    editNote = n;
+    $('note').value = n.text;
+    $('note-save').textContent = '고치기';
+    $('note-cancel').hidden = false;
+    $('note').focus();
+  }
+  function resetBookForm() {
+    editBook = null;
+    $('bookform').reset();
+    $('book-save').textContent = '책장에 꽂기';
+    $('book-cancel').hidden = true;
+  }
+  function startBookEdit(b) {
+    editBook = b;
+    $('title').value = b.title;
+    $('author').value = b.author || '';
+    $('feel').value = b.text || '';
+    $('review').value = b.review || '';
+    $('rating').value = b.rating || 0;
+    $('book-save').textContent = '고치기';
+    $('book-cancel').hidden = false;
+    $('title').focus();
+  }
+  $('link-cancel').addEventListener('click', resetLinkForm);
+  $('note-cancel').addEventListener('click', resetNoteForm);
+  $('book-cancel').addEventListener('click', resetBookForm);
+
+  // 저장에 성공한 뒤에만 입력란을 비운다
+  function onSubmit(formId, handler) {
+    $(formId).addEventListener('submit', async e => {
+      e.preventDefault();
+      const button = e.target.querySelector('button:not([type="button"])');
+      if (!admin || button.disabled) return;
+      button.disabled = true;
+      await handler();
+      button.disabled = false;
+    });
+  }
+  const val = id => $(id).value.trim();
+
+  onSubmit('linkform', async () => {
+    const name = val('lname'), old = editLink;
+    let url = val('lurl');
+    if (!name || !url) return;
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    const item = old ? Object.assign({}, old, { name, url }) : { id: newId(), at: Date.now(), name, url };
+    const ok = await save(d => (old ? replace : upsert)(d.links, item), (old ? '링크 수정: ' : '링크 추가: ') + short(name));
+    if (ok) resetLinkForm();
+  });
+
+  onSubmit('noteform', async () => {
+    const text = val('note'), old = editNote;
+    if (!text) return;
+    const item = old ? Object.assign({}, old, { text }) : { id: newId(), at: Date.now(), text };
+    const ok = await save(d => (old ? replace : upsert)(d.notes, item), (old ? '생각 수정: ' : '생각 추가: ') + short(text.split('\n')[0]));
+    if (ok) resetNoteForm();
+  });
+
+  onSubmit('bookform', async () => {
+    const title = val('title'), old = editBook;
+    if (!title) return;
+    const item = {
+      id: old ? old.id : newId(),
+      at: old ? old.at : Date.now(),
+      title, author: val('author'), text: val('feel'), review: val('review'), rating: Number($('rating').value)
     };
-    if (!entry.title || !entry.body) return;
-    var next = id
-      ? notes.map(function (x) { return x.id === id ? entry : x; })
-      : notes.concat([entry]);
-    var saveBtn = $('note-save');
-    saveBtn.disabled = true;
-    persist(next, (id ? '기록 수정: ' : '기록 추가: ') + entry.title)
-      .then(closeForm, function () {})
-      .then(function () { saveBtn.disabled = false; });
+    const ok = await save(d => (old ? replace : upsert)(d.books, item), (old ? '책 수정: ' : '책 추가: ') + short(title));
+    if (ok) { picked = item.id; resetBookForm(); renderBooks(); }
   });
 
-  /* 관리자 로그인 */
-  function refreshDialog() {
-    var logged = !!token();
-    $('admin-logout').hidden = !logged;
-    $('admin-login').hidden = logged;
-    $('admin-token').hidden = logged;
-    $('admin-token').parentElement.hidden = logged;
+  /* ---------- 로그인 / 백업 ---------- */
+  $('admin-link').addEventListener('click', () => {
+    if (pref.get(TOKEN_KEY)) {
+      pref.remove(TOKEN_KEY);
+      resetLinkForm();
+      resetNoteForm();
+      resetBookForm();
+      load();
+      return;
+    }
     $('admin-error').textContent = '';
-  }
-  $('admin-link').addEventListener('click', function (e) {
-    e.preventDefault();
-    refreshDialog();
-    dialog.showModal();
+    $('admin-dialog').showModal();
   });
-  $('admin-close').addEventListener('click', function () { dialog.close(); });
-  $('admin-logout').addEventListener('click', function () {
-    localStorage.removeItem(TOKEN_KEY);
-    sha = null; nowSha = null;
-    dialog.close();
-    closeForm();
-    setStatus('');
+  $('admin-close').addEventListener('click', () => $('admin-dialog').close());
+  $('admin-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const token = val('admin-token');
+    if (!token) return;
+    $('admin-error').textContent = '확인 중…';
+    pref.set(TOKEN_KEY, token);
+    try {
+      await fetchLatest();
+    } catch (err) {
+      pref.remove(TOKEN_KEY);
+      $('admin-error').textContent = err.message;
+      return;
+    }
+    $('admin-token').value = '';
+    $('admin-dialog').close();
     load();
   });
-  $('admin-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var t = $('admin-token').value.trim();
-    var err = $('admin-error');
-    if (!t) return;
-    err.textContent = '확인 중…';
-    localStorage.setItem(TOKEN_KEY, t);
-    loadAdmin().then(function () {
-      $('admin-token').value = '';
-      dialog.close();
-      setStatus('관리자 모드입니다.');
-      render();
-    }).catch(function (e2) {
-      localStorage.removeItem(TOKEN_KEY);
-      sha = null; nowSha = null;
-      err.textContent = e2.message;
-    });
+
+  $('export').addEventListener('click', () => {
+    if (!loaded) return;
+    const a = el('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = 'azby-backup-' + ymd(new Date()) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
+  loadWeather();
   load();
 })();

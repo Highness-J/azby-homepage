@@ -3,192 +3,103 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AZBY</title>
-  <meta name="description" content="AZBY - 개인 홈페이지. 기록과 링크를 모아두는 나만의 공간.">
-  <meta name="theme-color" content="#0f1115">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f7cff'/%3E%3Ctext x='50' y='68' font-size='56' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E">
+  <title>AZBY · 나의 서재</title>
+  <meta name="description" content="책 느낌과 떠오른 생각, 자주 가는 사이트를 모아두는 개인 시작 페이지.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236b3f69'/%3E%3Ctext x='50' y='68' font-size='56' font-family='serif' font-weight='700' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="logo" href="#top">AZBY</a>
-    <nav>
-      <a href="#about">소개</a>
-      <a href="#now">지금</a>
-      <a href="#notes">기록</a>
-      <a href="#links">링크</a>
-      <a href="#contact">연락</a>
-      <button id="theme-toggle" type="button" aria-label="테마 전환">◐</button>
-    </nav>
+<main>
+  <header>
+    <div class="sub" id="date"></div>
+    <h1 id="hello">오늘도 어서 오세요</h1>
+    <div id="weather">
+      <div id="wdays" aria-live="polite">
+        <div><span class="sub">어제</span> <span class="big" id="y-temp">–</span> <span id="y-text"></span></div>
+        <div><span class="sub">오늘</span> <span class="big" id="t-temp">–</span> <span id="t-text"></span></div>
+      </div>
+      <ol id="week" aria-label="이번 주 날씨"></ol>
+      <div class="wfoot sub">
+        <label>지역 <select id="place"></select></label>
+        <span id="wstatus" role="status">날씨를 불러오는 중…</span>
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener">날씨 자료: Open-Meteo</a>
+      </div>
+    </div>
+    <div class="sub" id="status" role="status">기록을 불러오는 중…</div>
   </header>
 
-  <main id="top">
-    <section class="hero">
-      <p class="eyebrow">개인 공간</p>
-      <h1>안녕하세요,<span class="accent">AZBY</span>입니다.</h1>
-      <p class="lead">생각과 기록, 자주 쓰는 링크를 한곳에 모아두는 작은 공간입니다.<br>서두르지 않고 천천히 채워갑니다.</p>
-      <p class="hero-actions">
-        <a class="btn" href="#notes">기록 보기</a>
-        <a class="btn ghost" href="#links">링크 모음</a>
-      </p>
-    </section>
+  <section>
+    <h2>자주 가는 곳</h2>
+    <div id="links"></div>
+    <form id="linkform" class="row" hidden>
+      <input id="lname" aria-label="사이트 이름" placeholder="이름" maxlength="50" required>
+      <input id="lurl" aria-label="사이트 주소" placeholder="주소 (예: naver.com)" maxlength="500" required>
+      <button id="link-save">추가</button>
+      <button type="button" id="link-cancel" hidden>취소</button>
+    </form>
+  </section>
 
-    <section id="about">
-      <h2>소개</h2>
-      <p>이곳은 누구에게 보여주려고 만든 공간이 아니라, 저를 위해 만든 공간입니다. 새로 배운 것과 떠오른 생각을 적어두고, 자주 쓰는 사이트를 모아두는 개인 노트이자 시작 페이지로 씁니다.</p>
-      <p>읽는 분께 도움이 되면 좋겠지만, 기록이 쌓이는 것 자체가 가장 큰 목적입니다.</p>
-      <ul class="tags">
-        <li>기록</li>
-        <li>배움</li>
-        <li>만들기</li>
-        <li>일상</li>
-      </ul>
-    </section>
-
-    <section id="now">
-      <h2>지금 <small>Now</small></h2>
-      <div class="cards">
-        <article class="card">
-          <div class="card-head">
-            <h3>하는 중</h3>
-            <span class="now-tools" hidden>
-              <button type="button" data-key="doing" data-act="add">+추가</button>
-            </span>
-          </div>
-          <ul class="now-list" id="now-doing"></ul>
-          <button type="button" class="now-more" id="now-more-doing" hidden></button>
-        </article>
-        <article class="card">
-          <div class="card-head">
-            <h3>배우는 중</h3>
-            <span class="now-tools" hidden>
-              <button type="button" data-key="learning" data-act="add">+추가</button>
-            </span>
-          </div>
-          <ul class="now-list" id="now-learning"></ul>
-          <button type="button" class="now-more" id="now-more-learning" hidden></button>
-        </article>
-        <article class="card">
-          <div class="card-head">
-            <h3>읽은 책들</h3>
-            <span class="now-tools" hidden>
-              <button type="button" data-key="reading" data-act="add">+추가</button>
-            </span>
-          </div>
-          <ul class="now-list" id="now-reading"></ul>
-          <button type="button" class="now-more" id="now-more-reading" hidden></button>
-        </article>
-      </div>
-      <p class="muted">마지막 업데이트: <time id="now-updated" datetime="2026-12-16">2026-12-16</time></p>
-    </section>
-
-    <section id="notes">
-      <h2>기록 <small>Notes</small></h2>
-      <div id="admin-bar" class="admin-bar" hidden>
-        <button type="button" id="note-new" class="btn small">+ 새 글</button>
-        <span id="admin-status" class="muted"></span>
-      </div>
-      <form id="note-form" class="note-form" hidden>
-        <input type="hidden" id="note-id">
-        <label>날짜 <input type="date" id="note-date" required></label>
-        <label>제목 <input type="text" id="note-title" maxlength="100" required></label>
-        <label>내용 <textarea id="note-body" rows="6" maxlength="5000" required></textarea></label>
-        <div class="form-actions">
-          <button type="submit" class="btn small" id="note-save">저장</button>
-          <button type="button" class="btn small ghost" id="note-cancel">취소</button>
+  <div class="cols">
+    <section>
+      <h2>떠오른 생각</h2>
+      <form id="noteform" hidden>
+        <textarea id="note" rows="3" aria-label="메모" placeholder="지금 머릿속에 있는 것" maxlength="5000" required></textarea>
+        <div class="row">
+          <button class="go" id="note-save">적어두기</button>
+          <button type="button" id="note-cancel" hidden>취소</button>
         </div>
       </form>
-      <ul class="notes" id="notes-list" aria-live="polite">
-        <li class="muted">기록을 불러오는 중…</li>
-      </ul>
-      <noscript><p class="muted">기록을 보려면 JavaScript가 필요합니다.</p></noscript>
+      <div id="notes"></div>
     </section>
 
-    <section id="links">
-      <h2>링크 <small>Links</small></h2>
-      <div class="link-groups">
-        <div>
-          <h3>자주 가는 곳</h3>
-          <ul>
-            <li><a href="https://mail.google.com" rel="noopener">Gmail</a></li>
-            <li><a href="https://calendar.google.com" rel="noopener">Google 캘린더</a></li>
-            <li><a href="https://www.gabia.com" rel="noopener">가비아</a></li>
-          </ul>
+    <section>
+      <h2>읽은 책 <span class="sub" id="count"></span></h2>
+      <div id="shelf"></div>
+      <div id="open"></div>
+      <form id="bookform" hidden>
+        <input id="title" aria-label="책 제목" placeholder="책 제목" maxlength="100" required>
+        <input id="author" aria-label="저자" placeholder="저자" maxlength="100">
+        <textarea id="feel" rows="3" aria-label="느낌" placeholder="가볍게 남기는 느낌" maxlength="2000"></textarea>
+        <input id="review" aria-label="한줄 평가" placeholder="한줄 평가" maxlength="100">
+        <select id="rating" aria-label="별점">
+          <option value="0">별점 없음</option>
+          <option value="5">★★★★★</option>
+          <option value="4">★★★★</option>
+          <option value="3">★★★</option>
+          <option value="2">★★</option>
+          <option value="1">★</option>
+        </select>
+        <div class="row">
+          <button class="go" id="book-save">책장에 꽂기</button>
+          <button type="button" id="book-cancel" hidden>취소</button>
         </div>
-        <div>
-          <h3>배우기</h3>
-          <ul>
-            <li><a href="https://developer.mozilla.org/ko/" rel="noopener">MDN 웹 문서</a></li>
-          </ul>
-        </div>
-        <div>
-          <h3>도구</h3>
-          <ul>
-            <li><a href="https://claude.ai" rel="noopener">Claude</a></li>
-          </ul>
-        </div>
-      </div>
+      </form>
     </section>
+  </div>
 
-    <section id="contact">
-      <h2>연락 <small>Contact</small></h2>
-      <p>개인 공간이라 따로 연락을 받는 창구는 열어두지 않았습니다.</p>
-      <ul class="contact">
-        <li>GitHub: <a href="https://github.com/Highness-J" rel="noopener">Highness-J</a></li>
-      </ul>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <p>© <span id="year">2026</span> AZBY · <a href="#top">맨 위로</a> · <a href="#" id="admin-link">관리</a></p>
+  <footer class="sub">
+    <button type="button" class="mini" id="admin-link">로그인</button>
+    <button type="button" class="mini" id="export">백업 내려받기</button>
+    <button type="button" class="mini" id="theme-toggle">밝게/어둡게</button>
   </footer>
+  <noscript><p>이 페이지를 보려면 JavaScript가 필요합니다.</p></noscript>
+</main>
 
-  <dialog id="admin-dialog" class="admin-dialog">
-    <form method="dialog" id="admin-form">
-      <h3>관리자 로그인</h3>
-      <p class="muted">GitHub 토큰은 이 브라우저에만 저장되며, 서버로 전송되지 않고 GitHub API 호출에만 쓰입니다.
-        공용 PC에서는 사용 후 반드시 로그아웃하세요.</p>
-      <label>GitHub 토큰
-        <input type="password" id="admin-token" autocomplete="off" placeholder="github_pat_...">
-      </label>
-      <p id="admin-error" class="error" role="alert"></p>
-      <div class="form-actions">
-        <button type="submit" class="btn small" id="admin-login">로그인</button>
-        <button type="button" class="btn small ghost" id="admin-logout" hidden>로그아웃</button>
-        <button type="button" class="btn small ghost" id="admin-close">닫기</button>
-      </div>
-    </form>
-  </dialog>
+<dialog id="admin-dialog">
+  <form id="admin-form">
+    <h2>로그인</h2>
+    <p class="sub">GitHub 토큰은 이 브라우저에만 저장되고 GitHub API 호출에만 쓰입니다. 공용 PC에서는 사용 후 로그아웃하세요.</p>
+    <input type="password" id="admin-token" aria-label="GitHub 토큰" placeholder="github_pat_..." autocomplete="off" required>
+    <p id="admin-error" class="sub" role="alert"></p>
+    <div class="row">
+      <button class="go">로그인</button>
+      <button type="button" id="admin-close">닫기</button>
+    </div>
+  </form>
+</dialog>
 
-  <dialog id="book-dialog" class="admin-dialog book-dialog">
-    <form id="book-form">
-      <h3 id="book-heading">읽은 책</h3>
-      <label>책 제목
-        <input type="text" id="book-title" maxlength="100" required>
-      </label>
-      <label>저자
-        <input type="text" id="book-author" maxlength="100">
-      </label>
-      <label>책 내용
-        <textarea id="book-content" rows="10" maxlength="2000" placeholder="줄거리, 인상 깊었던 부분 등 (최대 2000자)"></textarea>
-        <span class="muted char-count" id="book-count">0 / 2000</span>
-      </label>
-      <label>한줄 평가
-        <input type="text" id="book-review" maxlength="100">
-      </label>
-      <div class="rating-field">
-        <span class="rating-label">점수주기</span>
-        <div class="stars" id="book-stars" role="radiogroup" aria-label="점수주기"></div>
-        <span class="muted" id="book-score">0 / 5</span>
-      </div>
-      <p id="book-error" class="error" role="alert"></p>
-      <div class="form-actions">
-        <button type="submit" class="btn small" id="book-save">저장</button>
-        <button type="button" class="btn small ghost" id="book-close">닫기</button>
-      </div>
-    </form>
-  </dialog>
-
-  <script src="script.js"></script>
+<script src="script.js"></script>
 </body>
 </html>

@@ -362,7 +362,6 @@
 
   function renderHopes() {
     const hopes = data.hopes.slice().sort((a, b) => a.at - b.at);
-    $('hope-count').textContent = hopes.length ? hopes.length + '개' : '';
     $('hopes').replaceChildren(...hopes.map(h => {
       const li = el('li');
       li.append(el('span', '', h.text));

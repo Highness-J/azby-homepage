@@ -127,7 +127,7 @@
   const TOKEN_KEY = 'azby_gh_token';
   const API = 'https://api.github.com/repos/' + REPO;
 
-  let data = { links: [], notes: [], books: [] };
+  let data = { links: [], notes: [], books: [], photo: '' };
   let admin = false, loaded = false;
   let picked = null, editLink = null, editNote = null, editBook = null;
 
@@ -136,7 +136,8 @@
 
   function normalize(o) {
     const list = k => (o && Array.isArray(o[k]) ? o[k] : []);
-    return { links: list('links'), notes: list('notes'), books: list('books') };
+    const photo = o && /^data:image\/jpeg;base64,/.test(o.photo) ? o.photo : '';
+    return { links: list('links'), notes: list('notes'), books: list('books'), photo };
   }
   function decodeB64(b64) {
     return new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
@@ -305,6 +306,18 @@
     if (loaded && !notes.length) $('notes').append(el('div', 'sub', '아직 적어둔 생각이 없어요.'));
   }
 
+  function renderPhoto() {
+    const has = !!data.photo;
+    if (has) $('photo').src = data.photo; else $('photo').removeAttribute('src');
+    $('photo').hidden = !has;
+    $('phototools').hidden = !admin;
+    $('photobox').hidden = !has && !admin;
+    $('photo-pick').textContent = has ? '바꾸기' : '사진 올리기';
+    $('photo-remove').hidden = !has;
+    $('photo-remove').textContent = '지우기';
+    delete $('photo-remove').dataset.sure;
+  }
+
   let shownBook = null;
   function renderBooks() {
     const books = data.books.slice().sort((a, b) => a.at - b.at);
@@ -353,6 +366,7 @@
   function render() {
     ['linkform', 'noteform', 'bookform'].forEach(id => { $(id).hidden = !admin; });
     $('admin-link').textContent = pref.get(TOKEN_KEY) ? '로그아웃' : '로그인';
+    renderPhoto();
     renderLinks();
     renderNotes();
     renderBooks();
@@ -450,6 +464,78 @@
     if (ok) { picked = item.id; resetBookForm(); renderBooks(); }
   });
 
+  /* ---------- 프로필 사진 ---------- */
+  // 정사각형으로 잘라 작은 JPEG로 만든다. 세로 사진은 얼굴이 남도록 위쪽을 살린다.
+  async function shrinkPhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const side = Math.min(img.naturalWidth, img.naturalHeight), size = 320;
+      const canvas = el('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * 0.15, side, side, 0, 0, size, size);
+      return canvas.toDataURL('image/jpeg', 0.85);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  async function savePhoto(photo, message) {
+    $('photo-pick').disabled = $('photo-remove').disabled = true;
+    await save(d => { d.photo = photo; }, message);
+    $('photo-pick').disabled = $('photo-remove').disabled = false;
+  }
+  $('photo-pick').addEventListener('click', () => $('photo-file').click());
+  $('photo-file').addEventListener('change', async () => {
+    const file = $('photo-file').files[0];
+    $('photo-file').value = '';
+    if (!admin || !file) return;
+    let photo;
+    try {
+      photo = await shrinkPhoto(file);
+    } catch (e) {
+      setStatus('이 사진은 열 수 없어요. JPG나 PNG 파일로 올려 주세요.');
+      return;
+    }
+    savePhoto(photo, data.photo ? '사진 수정' : '사진 추가');
+  });
+  $('photo-remove').addEventListener('click', () => {
+    const b = $('photo-remove');
+    if (!admin) return;
+    if (!b.dataset.sure) {
+      b.dataset.sure = 1;
+      b.textContent = '한 번 더 누르면 지워요';
+      return;
+    }
+    savePhoto('', '사진 삭제');
+  });
+
+  /* ---------- 방문자 수 (Abacus, 키 없음) ---------- */
+  // 같은 브라우저는 하루에 한 번만 센다. 로그인한 브라우저(주인)와 로컬 미리보기는 세지 않는다.
+  const COUNTER = 'https://abacus.jasoncameron.dev/', COUNTER_SPACE = 'azby-co-kr', VISIT_KEY = 'azby_visit';
+  async function count(action, key) {
+    const res = await fetch(COUNTER + action + '/' + COUNTER_SPACE + '/' + key, { cache: 'no-store' });
+    if (res.status === 404) return 0; // 아직 아무도 세지 않은 키
+    if (!res.ok) throw new Error(res.status);
+    return (await res.json()).value;
+  }
+  async function loadVisits() {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+    const fresh = /(^|\.)azby\.co\.kr$/.test(location.hostname) && !pref.get(TOKEN_KEY) && pref.get(VISIT_KEY) !== today;
+    const action = fresh ? 'hit' : 'get';
+    if (fresh) pref.set(VISIT_KEY, today);
+    try {
+      const [day, total] = await Promise.all([count(action, 'day-' + today), count(action, 'total')]);
+      $('visits').textContent = '방문자 오늘 ' + day.toLocaleString('ko-KR') + ' · 전체 ' + total.toLocaleString('ko-KR');
+      $('visits').hidden = false;
+    } catch (e) { /* 카운터가 막히거나 멈추면 표시하지 않는다 */ }
+  }
+
   /* ---------- 로그인 / 백업 ---------- */
   $('admin-link').addEventListener('click', () => {
     if (pref.get(TOKEN_KEY)) {
@@ -492,5 +578,6 @@
   });
 
   loadWeather();
+  loadVisits();
   load();
 })();

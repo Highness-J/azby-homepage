@@ -13,8 +13,20 @@
 <body>
 <main>
   <header>
-    <div class="sub" id="date"></div>
-    <h1 id="hello">오늘도 어서 오세요</h1>
+    <div class="top">
+      <div id="photobox" hidden>
+        <img id="photo" alt="프로필 사진" width="96" height="96" hidden>
+        <div id="phototools" hidden>
+          <button type="button" class="mini" id="photo-pick">사진 올리기</button>
+          <button type="button" class="mini" id="photo-remove" hidden>지우기</button>
+          <input type="file" id="photo-file" accept="image/*" aria-label="프로필 사진 파일" hidden>
+        </div>
+      </div>
+      <div>
+        <div class="sub" id="date"></div>
+        <h1 id="hello">오늘도 어서 오세요</h1>
+      </div>
+    </div>
     <div id="weather">
       <div id="wdays" aria-live="polite">
         <div><span class="sub">어제</span> <span class="big" id="y-temp">–</span> <span id="y-text"></span></div>
@@ -80,6 +92,7 @@
   </div>
 
   <footer class="sub">
+    <span id="visits" hidden></span>
     <button type="button" class="mini" id="admin-link">로그인</button>
     <button type="button" class="mini" id="export">백업 내려받기</button>
     <button type="button" class="mini" id="theme-toggle">밝게/어둡게</button>

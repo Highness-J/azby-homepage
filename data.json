@@ -35,6 +35,12 @@
       "at": 1797853356043,
       "name": "증권사 레포트",
       "url": "https://www.etfcheck.co.kr/mobile/report/invest/main"
+    },
+    {
+      "id": "blog",
+      "at": 1798026000000,
+      "name": "블로그",
+      "url": "https://blog.naver.com/air3402454"
     }
   ],
   "notes": [

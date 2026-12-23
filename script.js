@@ -348,7 +348,6 @@
 
   function renderWishes() {
     const wishes = data.wishes.slice().sort((a, b) => a.at - b.at);
-    $('wish-count').textContent = wishes.length ? wishes.length + '권' : '';
     $('wishes').replaceChildren(...wishes.map(w => {
       const li = el('li');
       li.append(el('strong', '', w.title));

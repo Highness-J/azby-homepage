@@ -129,7 +129,7 @@
 
   let data = normalize(null);
   let admin = false, loaded = false;
-  let picked = null, editLink = null, editNote = null, editBook = null, editWish = null;
+  let picked = null, editLink = null, editNote = null, editBook = null, editWish = null, editHope = null;
 
   const setStatus = msg => { $('status').textContent = msg; };
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -142,7 +142,7 @@
     return Object.assign({}, o, {
       profile: texts('profile', ['name', 'bio']),
       now: texts('now', ['doing', 'learning', 'reading']),
-      links: list('links'), notes: list('notes'), books: list('books'), wishes: list('wishes'), photo
+      links: list('links'), notes: list('notes'), books: list('books'), wishes: list('wishes'), hopes: list('hopes'), photo
     });
   }
   function decodeB64(b64) {
@@ -286,6 +286,7 @@
         if (editNote && editNote.id === item.id) resetNoteForm();
         if (editBook && editBook.id === item.id) resetBookForm();
         if (editWish && editWish.id === item.id) resetWishForm();
+        if (editHope && editHope.id === item.id) resetHopeForm();
       });
     });
   }
@@ -359,6 +360,19 @@
     $('wishbox').hidden = !wishes.length && !admin;
   }
 
+  function renderHopes() {
+    const hopes = data.hopes.slice().sort((a, b) => a.at - b.at);
+    $('hope-count').textContent = hopes.length ? hopes.length + '개' : '';
+    $('hopes').replaceChildren(...hopes.map(h => {
+      const li = el('li');
+      li.append(el('span', '', h.text));
+      if (admin) li.append(miniButton('고치기', () => startHopeEdit(h)), deleteButton('hopes', h, h.text));
+      if (h.memo) li.append(el('div', 'sub', h.memo));
+      return li;
+    }));
+    $('hopebox').hidden = !hopes.length && !admin;
+  }
+
   let shownBook = null;
   function renderBooks() {
     const books = data.books.slice().sort((a, b) => a.at - b.at);
@@ -405,12 +419,13 @@
   }
 
   function render() {
-    ['linkform', 'noteform', 'bookform', 'wishform'].forEach(id => { $(id).hidden = !admin; });
+    ['linkform', 'noteform', 'bookform', 'wishform', 'hopeform'].forEach(id => { $(id).hidden = !admin; });
     $('admin-link').textContent = pref.get(TOKEN_KEY) ? '로그아웃' : '로그인';
     if (!admin) $('introform').hidden = $('nowform').hidden = true;
     renderPhoto();
     renderIntro();
     renderNow();
+    renderHopes();
     renderLinks();
     renderNotes();
     renderBooks();
@@ -488,6 +503,21 @@
     $('wish-cancel').hidden = false;
     $('wtitle').focus();
   }
+  function resetHopeForm() {
+    editHope = null;
+    $('hopeform').reset();
+    $('hope-save').textContent = '추가';
+    $('hope-cancel').hidden = true;
+  }
+  function startHopeEdit(h) {
+    editHope = h;
+    $('htext').value = h.text;
+    $('hmemo').value = h.memo || '';
+    $('hope-save').textContent = '고치기';
+    $('hope-cancel').hidden = false;
+    $('htext').focus();
+  }
+  $('hope-cancel').addEventListener('click', resetHopeForm);
   $('now-edit').addEventListener('click', startNowEdit);
   $('intro-cancel').addEventListener('click', () => { $('introform').hidden = true; });
   $('now-cancel').addEventListener('click', () => { $('nowform').hidden = true; });
@@ -555,6 +585,14 @@
     const item = { id: old ? old.id : newId(), at: old ? old.at : Date.now(), title, author: val('wauthor'), memo: val('wmemo') };
     const ok = await save(d => (old ? replace : upsert)(d.wishes, item), (old ? '읽고 싶은 책 수정: ' : '읽고 싶은 책 추가: ') + short(title));
     if (ok) resetWishForm();
+  });
+
+  onSubmit('hopeform', async () => {
+    const text = val('htext'), old = editHope;
+    if (!text) return;
+    const item = { id: old ? old.id : newId(), at: old ? old.at : Date.now(), text, memo: val('hmemo') };
+    const ok = await save(d => (old ? replace : upsert)(d.hopes, item), (old ? '하고 싶은 것 수정: ' : '하고 싶은 것 추가: ') + short(text));
+    if (ok) resetHopeForm();
   });
 
   /* ---------- 프로필 사진 ---------- */
@@ -637,6 +675,7 @@
       resetNoteForm();
       resetBookForm();
       resetWishForm();
+      resetHopeForm();
       load();
       return;
     }

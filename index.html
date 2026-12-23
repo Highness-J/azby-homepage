@@ -63,6 +63,17 @@
     </form>
   </section>
 
+  <section id="hopebox" hidden>
+    <h2>하고 싶은 것 <span class="sub" id="hope-count"></span></h2>
+    <ul id="hopes" class="list"></ul>
+    <form id="hopeform" class="row" hidden>
+      <input id="htext" aria-label="하고 싶은 것" placeholder="하고 싶은 것" maxlength="100" required>
+      <input id="hmemo" aria-label="하고 싶은 것 메모" placeholder="메모 (선택)" maxlength="200">
+      <button id="hope-save">추가</button>
+      <button type="button" id="hope-cancel" hidden>취소</button>
+    </form>
+  </section>
+
   <section>
     <h2>자주 가는 곳</h2>
     <div id="links"></div>
@@ -112,7 +123,7 @@
 
       <div id="wishbox" hidden>
         <h2>읽고 싶은 책 <span class="sub" id="wish-count"></span></h2>
-        <ul id="wishes"></ul>
+        <ul id="wishes" class="list"></ul>
         <form id="wishform" hidden>
           <input id="wtitle" aria-label="읽고 싶은 책 제목" placeholder="책 제목" maxlength="100" required>
           <input id="wauthor" aria-label="읽고 싶은 책 저자" placeholder="저자" maxlength="100">

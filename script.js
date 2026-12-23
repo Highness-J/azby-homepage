@@ -127,9 +127,9 @@
   const TOKEN_KEY = 'azby_gh_token';
   const API = 'https://api.github.com/repos/' + REPO;
 
-  let data = { links: [], notes: [], books: [], photo: '' };
+  let data = normalize(null);
   let admin = false, loaded = false;
-  let picked = null, editLink = null, editNote = null, editBook = null;
+  let picked = null, editLink = null, editNote = null, editBook = null, editWish = null;
 
   const setStatus = msg => { $('status').textContent = msg; };
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -137,7 +137,13 @@
   function normalize(o) {
     const list = k => (o && Array.isArray(o[k]) ? o[k] : []);
     const photo = o && /^data:image\/jpeg;base64,/.test(o.photo) ? o.photo : '';
-    return { links: list('links'), notes: list('notes'), books: list('books'), photo };
+    const texts = (k, names) => Object.fromEntries(names.map(n => [n, o && o[k] && typeof o[k][n] === 'string' ? o[k][n] : '']));
+    // 모르는 항목은 그대로 두어, 옛 화면에서 저장해도 새 기능의 기록이 지워지지 않게 한다
+    return Object.assign({}, o, {
+      profile: texts('profile', ['name', 'bio']),
+      now: texts('now', ['doing', 'learning', 'reading']),
+      links: list('links'), notes: list('notes'), books: list('books'), wishes: list('wishes'), photo
+    });
   }
   function decodeB64(b64) {
     return new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
@@ -279,6 +285,7 @@
         if (editLink && editLink.id === item.id) resetLinkForm();
         if (editNote && editNote.id === item.id) resetNoteForm();
         if (editBook && editBook.id === item.id) resetBookForm();
+        if (editWish && editWish.id === item.id) resetWishForm();
       });
     });
   }
@@ -316,6 +323,40 @@
     $('photo-remove').hidden = !has;
     $('photo-remove').textContent = '지우기';
     delete $('photo-remove').dataset.sure;
+  }
+
+  function renderIntro() {
+    const { name, bio } = data.profile, box = $('intro');
+    box.replaceChildren();
+    if (name) box.append(el('strong', '', name));
+    if (bio) box.append(el('span', 'sub', (name ? ' · ' : '') + bio));
+    if (admin) box.append(miniButton(name || bio ? '고치기' : '소개 쓰기', startIntroEdit));
+  }
+
+  const NOW = [['doing', '하는 중'], ['learning', '배우는 중'], ['reading', '읽는 중']];
+  function renderNow() {
+    const filled = NOW.filter(([k]) => data.now[k]);
+    $('now').replaceChildren(...filled.map(([k, label]) => {
+      const d = el('div');
+      d.append(el('dt', 'sub', label), el('dd', 'text', data.now[k]));
+      return d;
+    }));
+    $('now-edit').hidden = !admin;
+    $('nowbox').hidden = !filled.length && !admin;
+  }
+
+  function renderWishes() {
+    const wishes = data.wishes.slice().sort((a, b) => a.at - b.at);
+    $('wish-count').textContent = wishes.length ? wishes.length + '권' : '';
+    $('wishes').replaceChildren(...wishes.map(w => {
+      const li = el('li');
+      li.append(el('strong', '', w.title));
+      if (w.author) li.append(el('span', 'sub', ' · ' + w.author));
+      if (admin) li.append(miniButton('고치기', () => startWishEdit(w)), deleteButton('wishes', w, w.title));
+      if (w.memo) li.append(el('div', 'sub', w.memo));
+      return li;
+    }));
+    $('wishbox').hidden = !wishes.length && !admin;
   }
 
   let shownBook = null;
@@ -364,12 +405,16 @@
   }
 
   function render() {
-    ['linkform', 'noteform', 'bookform'].forEach(id => { $(id).hidden = !admin; });
+    ['linkform', 'noteform', 'bookform', 'wishform'].forEach(id => { $(id).hidden = !admin; });
     $('admin-link').textContent = pref.get(TOKEN_KEY) ? '로그아웃' : '로그인';
+    if (!admin) $('introform').hidden = $('nowform').hidden = true;
     renderPhoto();
+    renderIntro();
+    renderNow();
     renderLinks();
     renderNotes();
     renderBooks();
+    renderWishes();
   }
 
   /* ---------- 입력 ---------- */
@@ -417,6 +462,36 @@
     $('book-cancel').hidden = false;
     $('title').focus();
   }
+  function startIntroEdit() {
+    $('pname').value = data.profile.name;
+    $('pbio').value = data.profile.bio;
+    $('introform').hidden = false;
+    $('pname').focus();
+  }
+  function startNowEdit() {
+    NOW.forEach(([k]) => { $('now-' + k).value = data.now[k]; });
+    $('nowform').hidden = false;
+    $('now-doing').focus();
+  }
+  function resetWishForm() {
+    editWish = null;
+    $('wishform').reset();
+    $('wish-save').textContent = '목록에 넣기';
+    $('wish-cancel').hidden = true;
+  }
+  function startWishEdit(w) {
+    editWish = w;
+    $('wtitle').value = w.title;
+    $('wauthor').value = w.author || '';
+    $('wmemo').value = w.memo || '';
+    $('wish-save').textContent = '고치기';
+    $('wish-cancel').hidden = false;
+    $('wtitle').focus();
+  }
+  $('now-edit').addEventListener('click', startNowEdit);
+  $('intro-cancel').addEventListener('click', () => { $('introform').hidden = true; });
+  $('now-cancel').addEventListener('click', () => { $('nowform').hidden = true; });
+  $('wish-cancel').addEventListener('click', resetWishForm);
   $('link-cancel').addEventListener('click', resetLinkForm);
   $('note-cancel').addEventListener('click', resetNoteForm);
   $('book-cancel').addEventListener('click', resetBookForm);
@@ -462,6 +537,24 @@
     };
     const ok = await save(d => (old ? replace : upsert)(d.books, item), (old ? '책 수정: ' : '책 추가: ') + short(title));
     if (ok) { picked = item.id; resetBookForm(); renderBooks(); }
+  });
+
+  onSubmit('introform', async () => {
+    const profile = { name: val('pname'), bio: val('pbio') };
+    if (await save(d => { d.profile = profile; }, '소개 수정')) $('introform').hidden = true;
+  });
+
+  onSubmit('nowform', async () => {
+    const next = Object.fromEntries(NOW.map(([k]) => [k, val('now-' + k)]));
+    if (await save(d => { d.now = next; }, '요즘 수정')) $('nowform').hidden = true;
+  });
+
+  onSubmit('wishform', async () => {
+    const title = val('wtitle'), old = editWish;
+    if (!title) return;
+    const item = { id: old ? old.id : newId(), at: old ? old.at : Date.now(), title, author: val('wauthor'), memo: val('wmemo') };
+    const ok = await save(d => (old ? replace : upsert)(d.wishes, item), (old ? '읽고 싶은 책 수정: ' : '읽고 싶은 책 추가: ') + short(title));
+    if (ok) resetWishForm();
   });
 
   /* ---------- 프로필 사진 ---------- */
@@ -543,6 +636,7 @@
       resetLinkForm();
       resetNoteForm();
       resetBookForm();
+      resetWishForm();
       load();
       return;
     }

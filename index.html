@@ -25,8 +25,15 @@
       <div>
         <div class="sub" id="date"></div>
         <h1 id="hello">오늘도 어서 오세요</h1>
+        <div id="intro"></div>
       </div>
     </div>
+    <form id="introform" class="row" hidden>
+      <input id="pname" aria-label="이름" placeholder="이름" maxlength="30">
+      <input id="pbio" aria-label="한 줄 소개" placeholder="한 줄 소개" maxlength="100">
+      <button>저장</button>
+      <button type="button" id="intro-cancel">취소</button>
+    </form>
     <div id="weather">
       <div id="wdays" aria-live="polite">
         <div><span class="sub">어제</span> <span class="big" id="y-temp">–</span> <span id="y-text"></span></div>
@@ -41,6 +48,20 @@
     </div>
     <div class="sub" id="status" role="status">기록을 불러오는 중…</div>
   </header>
+
+  <section id="nowbox" hidden>
+    <h2>요즘 <button type="button" class="mini" id="now-edit" hidden>고치기</button></h2>
+    <dl id="now"></dl>
+    <form id="nowform" hidden>
+      <label>하는 중 <textarea id="now-doing" rows="2" maxlength="500"></textarea></label>
+      <label>배우는 중 <textarea id="now-learning" rows="2" maxlength="500"></textarea></label>
+      <label>읽는 중 <textarea id="now-reading" rows="2" maxlength="500"></textarea></label>
+      <div class="row">
+        <button class="go">저장</button>
+        <button type="button" id="now-cancel">취소</button>
+      </div>
+    </form>
+  </section>
 
   <section>
     <h2>자주 가는 곳</h2>
@@ -88,6 +109,20 @@
           <button type="button" id="book-cancel" hidden>취소</button>
         </div>
       </form>
+
+      <div id="wishbox" hidden>
+        <h2>읽고 싶은 책 <span class="sub" id="wish-count"></span></h2>
+        <ul id="wishes"></ul>
+        <form id="wishform" hidden>
+          <input id="wtitle" aria-label="읽고 싶은 책 제목" placeholder="책 제목" maxlength="100" required>
+          <input id="wauthor" aria-label="읽고 싶은 책 저자" placeholder="저자" maxlength="100">
+          <input id="wmemo" aria-label="읽고 싶은 이유" placeholder="읽고 싶은 이유 (선택)" maxlength="200">
+          <div class="row">
+            <button class="go" id="wish-save">목록에 넣기</button>
+            <button type="button" id="wish-cancel" hidden>취소</button>
+          </div>
+        </form>
+      </div>
     </section>
   </div>
 

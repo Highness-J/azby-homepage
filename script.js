@@ -20,13 +20,17 @@
 
   /* ---------- 테마 / 인사 ---------- */
   const root = document.documentElement;
-  if (pref.get('theme')) root.dataset.theme = pref.get('theme');
+  // 처음 테마는 index.html에서 정한다. 직접 고른 적이 없으면 기기 설정을 따라간다.
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    drawSky();
+  }
   $('theme-toggle').addEventListener('click', () => {
-    const dark = root.dataset.theme
-      ? root.dataset.theme === 'dark'
-      : matchMedia('(prefers-color-scheme: dark)').matches;
-    root.dataset.theme = dark ? 'light' : 'dark';
+    setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
     pref.set('theme', root.dataset.theme);
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+    if (!pref.get('theme')) setTheme(e.matches ? 'dark' : 'light');
   });
 
   const now = new Date(), hour = now.getHours();
@@ -90,6 +94,163 @@
     }));
   }
 
+  /* ---------- 오늘의 밤하늘 ---------- */
+  // 달: 그날 밤 9시에 밝은 면의 비율(k)과 차오르는 중인지(wax). 간단한 천문식이라 1~2% 오차가 있다.
+  function moonOn(date) {
+    const sin = deg => Math.sin(deg * Math.PI / 180);
+    const days = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 21) / 864e5 - 10957.5;
+    const sunM = 357.529 + 0.98560028 * days, moonM = 134.963 + 13.064993 * days;
+    const sun = 280.46 + 0.9856474 * days + 1.915 * sin(sunM);
+    const mean = 218.316 + 13.176396 * days, gap = mean - sun;
+    const angle = gap + 6.289 * sin(moonM) + 1.274 * sin(2 * gap - moonM) + 0.658 * sin(2 * gap) - 0.186 * sin(sunM);
+    return { k: (1 - Math.cos(angle * Math.PI / 180)) / 2, wax: sin(angle) > 0 };
+  }
+  function moonName({ k, wax }) {
+    if (k < 0.03) return '달 없는 밤';
+    if (k > 0.97) return '보름달';
+    if (k < 0.4) return wax ? '초승달' : '그믐달';
+    if (k < 0.6) return wax ? '상현달' : '하현달';
+    return wax ? '차오르는 달' : '기우는 달';
+  }
+  function moonSvg({ k, wax }, big) {
+    const lit = 'M0-48A48 48 0 0 1 0 48A' + 48 * Math.abs(1 - 2 * k) + ' 48 0 0 ' + (k > 0.5 ? 1 : 0) + ' 0-48';
+    const flip = '<g transform="scale(' + (wax ? 1 : -1) + ' 1)">';
+    if (!big) {
+      return '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" fill="#56608f"/>' + flip +
+        '<path d="' + lit + '" fill="#f1eee2" stroke="#7d84a8" stroke-width="2"/></g></svg>';
+    }
+    return '<svg viewBox="-50 -50 100 100"><defs><radialGradient id="halo"><stop offset=".3" stop-color="#cdd3ff" stop-opacity="' + 0.42 * k +
+      '"/><stop offset="1" stop-color="#cdd3ff" stop-opacity="0"/></radialGradient><clipPath id="lit"><path d="' + lit + '"/></clipPath></defs>' +
+      '<circle r="135" fill="url(#halo)"/><circle r="48" fill="#171e42"/>' + flip + '<path d="' + lit + '" fill="#f1eee2"/>' +
+      '<g clip-path="url(#lit)" fill="#b9b8cf" opacity=".5"><ellipse cx="-14" cy="-16" rx="15" ry="11"/><ellipse cx="13" cy="-20" rx="10" ry="8"/>' +
+      '<ellipse cx="-22" cy="9" rx="10" ry="14"/><ellipse cx="17" cy="4" rx="11" ry="8"/><circle cx="4" cy="29" r="5"/></g></g></svg>';
+  }
+
+  // 밤 8시부터 다음 날 새벽 4시까지의 구름 양을 날짜별로 평균 낸다
+  function nightClouds(hourly) {
+    const sums = {};
+    hourly.time.forEach((time, i) => {
+      const h = Number(time.slice(11, 13)), cloud = hourly.cloud_cover[i];
+      if (cloud == null || (h > 4 && h < 20)) return;
+      const [y, m, d] = time.slice(0, 10).split('-').map(Number);
+      const key = ymd(new Date(y, m - 1, h < 20 ? d - 1 : d));
+      const s = sums[key] || (sums[key] = [0, 0]);
+      s[0] += cloud; s[1]++;
+    });
+    return Object.fromEntries(Object.entries(sums).map(([k, [sum, n]]) => [k, Math.round(sum / n)]));
+  }
+  const cloudWord = c => (c == null ? '–' : c > 70 ? '흐림' : c > 30 ? '구름' : '맑음');
+  function nightVerdict(cloud, k) {
+    if (cloud == null) return '구름 예보를 아직 받지 못했어요';
+    if (cloud > 70) return '구름이 많아 별을 보기 어려워요';
+    if (cloud > 30) return '구름 사이로 별이 조금 보여요';
+    if (k > 0.5) return '맑지만 달이 밝아 은하수는 어려워요';
+    if (k > 0.2) return '맑아서 별 보기 좋은 밤이에요';
+    return '맑고 어두워 은하수 보기 좋은 밤이에요';
+  }
+
+  let tonight = { cloud: null, moon: moonOn(new Date()) };
+  function drawNight(clouds) {
+    const today = new Date(), monthDay = d => (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+    const nights = [0, 1, 2, 3, 4, 5, 6].map(n => {
+      const date = addDays(today, n), moon = moonOn(date), c = clouds ? clouds[ymd(date)] : null;
+      return { date, moon, cloud: c == null ? null : c, score: c == null ? -1 : (100 - c) * (1 - 0.8 * moon.k) };
+    });
+    tonight = nights[0];
+    const { cloud, moon } = tonight;
+    $('night-moon').innerHTML = moonSvg(moon);
+    $('night-text').textContent = nightVerdict(cloud, moon.k);
+    $('night-detail').textContent = moonName(moon) + ' · 달 밝기 ' + Math.round(moon.k * 100) + '%' + (cloud == null ? '' : ' · 구름 ' + cloud + '%');
+
+    let n = 0;
+    while (n < 31 && moonOn(addDays(today, n)).k >= 0.03) n++;
+    while (moonOn(addDays(today, n + 1)).k < moonOn(addDays(today, n)).k) n++;
+    $('night-next').textContent = moon.k < 0.03 ? '지금이 한 달 중 가장 어두운 때예요.' : '다음 달 없는 밤은 ' + monthDay(addDays(today, n)) + ' 무렵이에요.';
+
+    const best = nights.reduce((a, b) => (b.score > a.score ? b : a));
+    const clear = best.cloud != null && best.cloud <= 70;
+    $('nights').replaceChildren(...nights.map(x => {
+      const li = el('li', clear && x === best ? 'best' : ''), icon = el('span', 'moon');
+      icon.innerHTML = moonSvg(x.moon);
+      li.title = moonName(x.moon) + (x.cloud == null ? '' : ' · 구름 ' + x.cloud + '%');
+      li.append(el('span', 'sub', '일월화수목금토'[x.date.getDay()] + ' ' + x.date.getDate()), icon, el('span', 'sub', cloudWord(x.cloud)));
+      return li;
+    }));
+    $('night-best').textContent = best.cloud == null ? ''
+      : clear ? '7일 가운데 별 보기 가장 나은 밤은 ' + monthDay(best.date) + '이에요. 도시 불빛이 없는 곳 기준이에요.'
+        : '앞으로 7일은 밤마다 흐려서 별을 보기 어려워요.';
+    drawSky();
+  }
+
+  // 밤하늘 테마의 배경. 달이 어둡고 맑을수록 별과 은하수가 또렷하고, 흐리면 구름이 낀다.
+  function drawSky() {
+    if (root.dataset.theme !== 'dark') return;
+    const { moon } = tonight, cloud = tonight.cloud == null ? 0 : tonight.cloud;
+    $('bigmoon').innerHTML = moonSvg(moon, true);
+    $('bigmoon').style.opacity = moon.k < 0.03 ? 0 : cloud > 70 ? 0.18 : 1;
+
+    const canvas = $('sky'), w = $('stage').clientWidth, h = $('stage').offsetHeight;
+    // 긴 화면에서도 캔버스가 너무 커지지 않게 한다
+    const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(12e6 / (w * h)));
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const g = canvas.getContext('2d');
+    g.scale(scale, scale);
+    let seed = 7; // 다시 그려도 별자리가 바뀌지 않게 정해진 난수를 쓴다
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const star = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    const glow = (x, y, r, rgb, alpha) => {
+      const a = g.createRadialGradient(x, y, 0, x, y, r);
+      a.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
+      a.addColorStop(1, 'rgba(' + rgb + ',0)');
+      g.fillStyle = a;
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    };
+    const clear = 1 - cloud / 100, dark = 1 - moon.k, top = 760;
+
+    const band = clear * (0.12 + 0.88 * dark), bandY = x => top * 0.72 - (x / w) * top * 0.62;
+    if (band > 0.05) {
+      for (let i = 0; i < 70; i++) {
+        const x = rnd() * w, y = bandY(x) + (rnd() + rnd() - 1) * 110;
+        glow(x, y, 50 + rnd() * 90, ['150,165,255', '205,160,235', '120,190,235'][i % 3], 0.075 * band);
+      }
+      g.fillStyle = '#fff';
+      for (let i = 0; i < w * 1.1 * band; i++) {
+        const x = rnd() * w, y = bandY(x) + (rnd() + rnd() + rnd() - 1.5) * 130;
+        g.globalAlpha = 0.15 + rnd() * 0.5;
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+    for (let i = 0; i < w * 0.32 * clear * (0.45 + 0.55 * dark); i++) {
+      const x = rnd() * w, y = rnd() * top;
+      g.globalAlpha = (0.35 + rnd() * 0.6) * (1 - y / top * 0.6);
+      g.fillStyle = ['#fff', '#cfdcff', '#ffe9d6'][i % 3];
+      star(x, y, 0.5 + rnd() ** 4 * 1.6);
+    }
+    // 글이 있는 가운데는 비우고 양옆에만 별을 둔다
+    const side = (w - 940) / 2;
+    if (side > 20) {
+      g.fillStyle = '#dfe6ff';
+      for (let i = 0; i < h / 9 * clear; i++) {
+        const x = rnd() * side, y = top * 0.8 + rnd() * (h - top - 150);
+        g.globalAlpha = 0.2 + rnd() * 0.5;
+        star(i % 2 ? x : w - x, y, 0.5 + rnd() ** 3 * 1.1);
+      }
+    }
+    g.globalAlpha = 1;
+    if (cloud > 30) {
+      for (let i = 0; i < 26; i++) {
+        g.save();
+        g.translate(rnd() * w, rnd() * 420);
+        g.scale(1, 0.32);
+        glow(0, 0, 110 + rnd() * 170, '112,122,165', 0.3 * cloud / 100);
+        g.restore();
+      }
+    }
+  }
+  // 글을 펼치거나 창 크기를 바꾸면 하늘도 다시 그린다
+  new ResizeObserver(() => drawSky()).observe($('stage'));
+
   let weatherSeq = 0;
   async function loadWeather() {
     const place = $('place').value, [lat, lon] = PLACES[place], seq = ++weatherSeq;
@@ -97,16 +258,18 @@
     try { cached = JSON.parse(pref.get(WEATHER_KEY)); } catch (e) { /* 손상된 캐시는 무시 */ }
     if (!cached || cached.place !== place) cached = null;
     drawWeather(cached && cached.daily);
+    drawNight(cached && cached.clouds);
     $('wstatus').textContent = '날씨를 불러오는 중…';
     try {
       const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
-        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=cloud_cover' +
         '&timezone=Asia%2FSeoul&past_days=7&forecast_days=7');
       if (!res.ok) throw new Error(res.status);
-      const daily = (await res.json()).daily;
+      const { daily, hourly } = await res.json(), clouds = nightClouds(hourly);
       if (seq !== weatherSeq) return;
       drawWeather(daily);
-      pref.set(WEATHER_KEY, JSON.stringify({ place, daily, got: ymd(new Date()) }));
+      drawNight(clouds);
+      pref.set(WEATHER_KEY, JSON.stringify({ place, daily, clouds, got: ymd(new Date()) }));
       $('wstatus').textContent = '';
     } catch (e) {
       if (seq !== weatherSeq) return;

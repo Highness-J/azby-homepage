@@ -1,11 +1,10 @@
 /* 조용한 서재: 인사와 날씨, 바로가기, 메모와 책장 */
 :root{--bg:#eef1ee;--card:#fbfcfa;--ink:#1f2b2a;--sub:#5d6b68;--line:#d3dad5;--accent:#6b3f69;--on:#fff;--font:"Pretendard Variable",sans-serif}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141a1a;--card:#1d2524;--ink:#e4ebe7;--sub:#9cada8;--line:#32403d;--accent:#cfa0cb;--on:#1d1020}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#141a1a;--card:#1d2524;--ink:#e4ebe7;--sub:#9cada8;--line:#32403d;--accent:#cfa0cb;--on:#1d1020}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0a0f26;--card:#141b3dd9;--ink:#e9ecf8;--sub:#a9b2d6;--line:#303b69;--accent:#dcb6e6;--on:#21122a}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--font)}
-main{max-width:920px;margin:auto;padding:40px 20px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--font);overflow-x:clip}
+main{position:relative;z-index:1;max-width:920px;margin:auto;padding:40px 20px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
 h1,h2{font-family:var(--font);margin:0;line-height:1.4}
 h1{font-size:2rem}
 h2{font-size:1.25rem;margin-bottom:10px}
@@ -42,6 +41,27 @@ form.row{display:flex}
 .wfoot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .wfoot select{padding:2px 6px}
 .wfoot a{margin-left:auto}
+
+/* 오늘의 밤하늘 */
+#night{border-top:1px solid var(--line);margin-bottom:12px;padding-top:14px}
+#night h2{font-size:1rem;margin-bottom:8px}
+.tonight{display:grid;grid-template-columns:60px minmax(0,1fr);gap:18px;align-items:center}
+.tonight strong{font-size:1.12rem;line-height:1.45;word-break:keep-all}
+.moon svg,#bigmoon svg{display:block;width:100%;overflow:visible}
+#nights{list-style:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:14px 0 6px;padding:0}
+#nights li{display:grid;justify-items:center;gap:3px;padding:6px 0;border:1px solid transparent;border-radius:8px;line-height:1.5;text-align:center;font-variant-numeric:tabular-nums}
+#nights li.best{border-color:var(--accent)}
+#nights .moon{width:24px}
+#nights .sub{font-size:.8rem}
+
+/* 밤하늘 테마: 어두운 화면에서만 보인다 */
+#stage{position:relative;min-height:100vh}
+#sky,#bigmoon,#ridge{display:none}
+[data-theme="dark"] #stage{background:linear-gradient(#070b1e,#0f1534 900px,#151b40 60%,#2b2a56)}
+[data-theme="dark"] #sky{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+[data-theme="dark"] #bigmoon{display:block;position:absolute;top:24px;right:max(28px,calc(50% - 440px));width:clamp(68px,12vw,112px);pointer-events:none}
+[data-theme="dark"] #ridge{display:block;position:relative;width:100%;height:220px;margin-top:-30px}
+[data-theme="dark"] input,[data-theme="dark"] select{background:#141b3d}
 
 /* 요즘 */
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0}
@@ -80,5 +100,5 @@ dialog{width:calc(100% - 32px);max-width:420px;background:var(--bg);color:var(--
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog p{margin:0}
 
-@media(max-width:480px){#week li{font-size:.72rem}.big{font-size:1.35rem}}
+@media(max-width:480px){#week li{font-size:.72rem}#nights .sub{font-size:.74rem}.big{font-size:1.35rem}[data-theme="dark"] main{padding-top:104px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

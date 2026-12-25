@@ -1,6 +1,6 @@
 /* 조용한 서재: 인사와 날씨, 바로가기, 메모와 책장 */
 :root{--bg:#eef1ee;--card:#fbfcfa;--ink:#1f2b2a;--sub:#5d6b68;--line:#d3dad5;--accent:#6b3f69;--on:#fff;--font:"Pretendard Variable",sans-serif}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#000;--card:#0c0c0ed9;--ink:#e9ecf8;--sub:#a9b2d6;--line:#29292e;--accent:#dcb6e6;--on:#21122a}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#000;--card:#0e0e10;--ink:#ededed;--sub:#9a9a9f;--line:#262629;--accent:#e3cf9f;--on:#1a1508}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--font);overflow-x:clip}
@@ -61,7 +61,7 @@ form.row{display:flex}
 [data-theme="dark"] #sky{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 [data-theme="dark"] #bigmoon{display:block;position:absolute;top:24px;right:max(28px,calc(50% - 440px));width:clamp(68px,12vw,112px);pointer-events:none}
 [data-theme="dark"] #ridge{display:block;position:relative;width:100%;height:220px;margin-top:-30px}
-[data-theme="dark"] input,[data-theme="dark"] select{background:#0c0c0e}
+[data-theme="dark"] input,[data-theme="dark"] select{background:var(--card)}
 
 /* 요즘 */
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0}
@@ -87,6 +87,11 @@ form.row{display:flex}
 #shelf{display:flex;align-items:flex-end;gap:4px;overflow-x:auto;border-bottom:8px solid var(--line);padding-top:6px;min-height:196px}
 .spine{flex:none;width:42px;writing-mode:vertical-rl;text-orientation:mixed;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:700 .9rem var(--font);color:#fff;border:0;border-radius:3px 3px 0 0;padding:12px 8px;transition:transform .15s}
 .spine:hover,.spine[aria-pressed="true"]{transform:translateY(-5px)}
+/* 책등 색은 script.js가 직접 넣으므로 어두운 화면에서는 !important로 덮는다 */
+[data-theme="dark"] .spine{background:#1c1c1f!important;color:#c9c9cd}
+[data-theme="dark"] .spine:nth-child(3n+2){background:#242428!important}
+[data-theme="dark"] .spine:nth-child(3n){background:#2d2d32!important}
+[data-theme="dark"] .spine:hover,[data-theme="dark"] .spine[aria-pressed="true"]{background:var(--accent)!important;color:var(--on)}
 #open{min-height:90px;padding:12px 0;overflow-wrap:anywhere}
 .stars{color:var(--accent);letter-spacing:1px}
 #wishbox{margin-top:28px}

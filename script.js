@@ -116,17 +116,17 @@
     const lit = 'M0-48A48 48 0 0 1 0 48A' + 48 * Math.abs(1 - 2 * k) + ' 48 0 0 ' + (k > 0.5 ? 1 : 0) + ' 0-48';
     const flip = '<g transform="scale(' + (wax ? 1 : -1) + ' 1)">';
     if (!big) {
-      return '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" fill="#454c6e"/>' + flip +
-        '<path d="' + lit + '" fill="#f5d67b" stroke="#b8924a" stroke-width="2"/></g></svg>';
+      return '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" fill="#3a3a40"/>' + flip +
+        '<path d="' + lit + '" fill="#d2d2d6" stroke="#8c8c92" stroke-width="2"/></g></svg>';
     }
     // 큰 달: 실제 달 사진을 어둡게 깔고, 빛을 받는 쪽만 밝게 겹친다. 경계는 흐리게 해 둥글어 보이게 한다.
     const bright = 'M0-60A60 60 0 0 1 0 60V48A' + 48 * Math.abs(1 - 2 * k) + ' 48 0 0 ' + (k > 0.5 ? 1 : 0) + ' 0-48Z';
-    const photo = '<image href="moon.webp" x="-48" y="-48" width="96" height="96"';
-    return '<svg viewBox="-50 -50 100 100"><defs><radialGradient id="halo"><stop offset=".3" stop-color="#f7dc94" stop-opacity="' + 0.34 * k +
-      '"/><stop offset="1" stop-color="#f7dc94" stop-opacity="0"/></radialGradient>' +
+    const photo = '<image href="moon.webp?v=2" x="-48" y="-48" width="96" height="96"';
+    return '<svg viewBox="-50 -50 100 100"><defs><radialGradient id="halo"><stop offset=".3" stop-color="#d6d8de" stop-opacity="' + 0.34 * k +
+      '"/><stop offset="1" stop-color="#d6d8de" stop-opacity="0"/></radialGradient>' +
       '<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
       '<mask id="lit" maskUnits="userSpaceOnUse" x="-50" y="-50" width="100" height="100">' + flip + '<path d="' + bright + '" fill="#fff" filter="url(#soft)"/></g></mask></defs>' +
-      '<circle r="135" fill="url(#halo)"/><circle r="47.5" fill="#05070f"/>' + photo + ' opacity=".2"/>' + photo + ' mask="url(#lit)"/></svg>';
+      '<circle r="135" fill="url(#halo)"/><circle r="47.5" fill="#000"/>' + photo + ' opacity=".2"/>' + photo + ' mask="url(#lit)"/></svg>';
   }
 
   // 밤 8시부터 다음 날 새벽 4시까지의 구름 양을 날짜별로 평균 낸다

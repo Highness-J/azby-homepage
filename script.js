@@ -119,11 +119,14 @@
       return '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" fill="#454c6e"/>' + flip +
         '<path d="' + lit + '" fill="#f5d67b" stroke="#b8924a" stroke-width="2"/></g></svg>';
     }
-    return '<svg viewBox="-50 -50 100 100"><defs><radialGradient id="halo"><stop offset=".3" stop-color="#f7dc94" stop-opacity="' + 0.42 * k +
-      '"/><stop offset="1" stop-color="#f7dc94" stop-opacity="0"/></radialGradient><clipPath id="lit"><path d="' + lit + '"/></clipPath></defs>' +
-      '<circle r="135" fill="url(#halo)"/><circle r="48" fill="#05070f"/>' + flip + '<path d="' + lit + '" fill="#f5d67b"/>' +
-      '<g clip-path="url(#lit)" fill="#c79a45" opacity=".45"><ellipse cx="-14" cy="-16" rx="15" ry="11"/><ellipse cx="13" cy="-20" rx="10" ry="8"/>' +
-      '<ellipse cx="-22" cy="9" rx="10" ry="14"/><ellipse cx="17" cy="4" rx="11" ry="8"/><circle cx="4" cy="29" r="5"/></g></g></svg>';
+    // 큰 달: 실제 달 사진을 어둡게 깔고, 빛을 받는 쪽만 밝게 겹친다. 경계는 흐리게 해 둥글어 보이게 한다.
+    const bright = 'M0-60A60 60 0 0 1 0 60V48A' + 48 * Math.abs(1 - 2 * k) + ' 48 0 0 ' + (k > 0.5 ? 1 : 0) + ' 0-48Z';
+    const photo = '<image href="moon.webp" x="-48" y="-48" width="96" height="96"';
+    return '<svg viewBox="-50 -50 100 100"><defs><radialGradient id="halo"><stop offset=".3" stop-color="#f7dc94" stop-opacity="' + 0.34 * k +
+      '"/><stop offset="1" stop-color="#f7dc94" stop-opacity="0"/></radialGradient>' +
+      '<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
+      '<mask id="lit" maskUnits="userSpaceOnUse" x="-50" y="-50" width="100" height="100">' + flip + '<path d="' + bright + '" fill="#fff" filter="url(#soft)"/></g></mask></defs>' +
+      '<circle r="135" fill="url(#halo)"/><circle r="47.5" fill="#05070f"/>' + photo + ' opacity=".2"/>' + photo + ' mask="url(#lit)"/></svg>';
   }
 
   // 밤 8시부터 다음 날 새벽 4시까지의 구름 양을 날짜별로 평균 낸다

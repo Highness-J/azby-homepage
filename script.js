@@ -303,16 +303,31 @@
     }));
   }
 
+  const RECENT_NOTES = 5;
+  let allNotes = false;
   function renderNotes() {
     const notes = data.notes.slice().sort((a, b) => b.at - a.at);
-    $('notes').replaceChildren(...notes.map(n => {
+    const shown = allNotes ? notes : notes.slice(0, RECENT_NOTES);
+    $('notes').replaceChildren(...shown.map(n => {
       const d = el('div', 'note'), meta = el('div', 'sub', new Date(n.at).toLocaleDateString('ko-KR'));
+      meta.append(likeButton(n));
       if (admin) meta.append(miniButton('고치기', () => startNoteEdit(n)), deleteButton('notes', n, n.text.split('\n')[0]));
       d.append(el('div', 'text', n.text), meta);
       return d;
     }));
     if (loaded && !notes.length) $('notes').append(el('div', 'sub', '아직 적어둔 생각이 없어요.'));
+    const more = $('notes-more');
+    more.hidden = notes.length <= RECENT_NOTES;
+    more.textContent = allNotes ? '접기' : '이전 생각 ' + (notes.length - RECENT_NOTES) + '개 더 보기';
+    more.setAttribute('aria-expanded', allNotes);
+    loadLikes(shown);
   }
+  $('notes-more').addEventListener('click', () => {
+    allNotes = !allNotes;
+    renderNotes();
+    // 접으면 글이 줄어드니 버튼이 화면 밖으로 나가지 않게 한다
+    if (!allNotes) $('notes-more').scrollIntoView({ block: 'nearest' });
+  });
 
   function renderPhoto() {
     const has = !!data.photo;
@@ -644,18 +659,78 @@
     savePhoto('', '사진 삭제');
   });
 
-  /* ---------- 방문자 수 (Abacus, 키 없음) ---------- */
-  // 같은 브라우저는 하루에 한 번만 센다. 로그인한 브라우저(주인)와 로컬 미리보기는 세지 않는다.
+  /* ---------- 방문자 수와 하트 (Abacus, 키 없음) ---------- */
   const COUNTER = 'https://abacus.jasoncameron.dev/', COUNTER_SPACE = 'azby-co-kr', VISIT_KEY = 'azby_visit';
+  const LIVE = /(^|\.)azby\.co\.kr$/.test(location.hostname);
   async function count(action, key) {
     const res = await fetch(COUNTER + action + '/' + COUNTER_SPACE + '/' + key, { cache: 'no-store' });
     if (res.status === 404) return 0; // 아직 아무도 세지 않은 키
     if (!res.ok) throw new Error(res.status);
     return (await res.json()).value;
   }
+
+  // 하트: 같은 브라우저는 글마다 한 번만 누를 수 있다. 로컬 미리보기에서 누른 것은 저장하지 않는다.
+  const LIKED_KEY = 'azby_liked';
+  const likes = new Map(), likeAsked = new Set();
+  let liked = new Set();
+  try { liked = new Set(JSON.parse(pref.get(LIKED_KEY))); } catch (e) { /* 손상된 기록은 무시 */ }
+
+  function drawLike(b) {
+    const on = liked.has(b.dataset.like), n = likes.get(b.dataset.like) || 0;
+    b.textContent = (on ? '♥' : '♡') + (n ? ' ' + n.toLocaleString('ko-KR') : '');
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', '하트' + (n ? ' ' + n + '개' : ''));
+  }
+  // 저장 뒤 목록을 다시 그려도 지금 화면에 있는 버튼을 고친다
+  function refreshLike(id) {
+    document.querySelectorAll('.like').forEach(b => { if (b.dataset.like === id) drawLike(b); });
+  }
+  function likeButton(note) {
+    const b = el('button', 'like');
+    b.type = 'button';
+    b.dataset.like = note.id;
+    b.addEventListener('click', () => like(note.id));
+    drawLike(b);
+    return b;
+  }
+  async function like(id) {
+    if (liked.has(id)) return;
+    const before = likes.get(id) || 0;
+    liked.add(id);
+    likes.set(id, before + 1);
+    refreshLike(id);
+    if (!LIVE) return;
+    try {
+      const n = await count('hit', 'like-' + id);
+      likes.set(id, Math.max(n, 1));
+      pref.set(LIKED_KEY, JSON.stringify([...liked]));
+    } catch (e) {
+      liked.delete(id);
+      likes.set(id, before);
+      setStatus('하트를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    }
+    refreshLike(id);
+  }
+  // 카운터가 10초에 30번까지만 받으므로 차례대로, 20개마다 쉬어 가며 읽는다
+  let likeQueue = Promise.resolve(), likeReads = 0;
+  function loadLikes(notes) {
+    notes.filter(n => !likeAsked.has(n.id)).forEach(({ id }) => {
+      likeAsked.add(id);
+      likeQueue = likeQueue.then(async () => {
+        if (likeReads && likeReads % 20 === 0) await new Promise(r => setTimeout(r, 10000));
+        likeReads++;
+        const n = await count('get', 'like-' + id);
+        // 읽는 사이에 누른 하트를 되돌리지 않는다
+        likes.set(id, Math.max(n, likes.get(id) || 0));
+        refreshLike(id);
+      }).catch(() => { likeAsked.delete(id); });
+    });
+  }
+
+  // 방문자: 같은 브라우저는 하루에 한 번만 센다. 로그인한 브라우저(주인)와 로컬 미리보기는 세지 않는다.
   async function loadVisits() {
     const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-    const fresh = /(^|\.)azby\.co\.kr$/.test(location.hostname) && !pref.get(TOKEN_KEY) && pref.get(VISIT_KEY) !== today;
+    const fresh = LIVE && !pref.get(TOKEN_KEY) && pref.get(VISIT_KEY) !== today;
     const action = fresh ? 'hit' : 'get';
     if (fresh) pref.set(VISIT_KEY, today);
     try {

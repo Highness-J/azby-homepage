@@ -121,7 +121,7 @@
     }
     return '<svg viewBox="-50 -50 100 100"><defs><radialGradient id="halo"><stop offset=".3" stop-color="#cdd3ff" stop-opacity="' + 0.42 * k +
       '"/><stop offset="1" stop-color="#cdd3ff" stop-opacity="0"/></radialGradient><clipPath id="lit"><path d="' + lit + '"/></clipPath></defs>' +
-      '<circle r="135" fill="url(#halo)"/><circle r="48" fill="#171e42"/>' + flip + '<path d="' + lit + '" fill="#f1eee2"/>' +
+      '<circle r="135" fill="url(#halo)"/><circle r="48" fill="#05070f"/>' + flip + '<path d="' + lit + '" fill="#f1eee2"/>' +
       '<g clip-path="url(#lit)" fill="#b9b8cf" opacity=".5"><ellipse cx="-14" cy="-16" rx="15" ry="11"/><ellipse cx="13" cy="-20" rx="10" ry="8"/>' +
       '<ellipse cx="-22" cy="9" rx="10" ry="14"/><ellipse cx="17" cy="4" rx="11" ry="8"/><circle cx="4" cy="29" r="5"/></g></g></svg>';
   }

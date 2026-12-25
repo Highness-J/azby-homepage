@@ -1,6 +1,6 @@
 /* 조용한 서재: 인사와 날씨, 바로가기, 메모와 책장 */
 :root{--bg:#eef1ee;--card:#fbfcfa;--ink:#1f2b2a;--sub:#5d6b68;--line:#d3dad5;--accent:#6b3f69;--on:#fff;--font:"Pretendard Variable",sans-serif}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0a0f26;--card:#141b3dd9;--ink:#e9ecf8;--sub:#a9b2d6;--line:#303b69;--accent:#dcb6e6;--on:#21122a}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#020309;--card:#0a0d18d9;--ink:#e9ecf8;--sub:#a9b2d6;--line:#212638;--accent:#dcb6e6;--on:#21122a}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--font);overflow-x:clip}
@@ -57,11 +57,11 @@ form.row{display:flex}
 /* 밤하늘 테마: 어두운 화면에서만 보인다 */
 #stage{position:relative;min-height:100vh}
 #sky,#bigmoon,#ridge{display:none}
-[data-theme="dark"] #stage{background:linear-gradient(#070b1e,#0f1534 900px,#151b40 60%,#2b2a56)}
+[data-theme="dark"] #stage{background:linear-gradient(#020309,#05070f 900px,#070913 60%,#0d0e1b)}
 [data-theme="dark"] #sky{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 [data-theme="dark"] #bigmoon{display:block;position:absolute;top:24px;right:max(28px,calc(50% - 440px));width:clamp(68px,12vw,112px);pointer-events:none}
 [data-theme="dark"] #ridge{display:block;position:relative;width:100%;height:220px;margin-top:-30px}
-[data-theme="dark"] input,[data-theme="dark"] select{background:#141b3d}
+[data-theme="dark"] input,[data-theme="dark"] select{background:#0a0d18}
 
 /* 요즘 */
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0}
